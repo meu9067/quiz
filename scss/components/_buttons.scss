@@ -19,4 +19,14 @@
   &:hover {
     background: color.adjust($color-primary, $lightness: -8%);
   }
+
+  // `display: inline-block` above otherwise beats the browser's default
+  // `[hidden] { display: none }` rule (author styles always win over
+  // user-agent ones for the same property, regardless of specificity) — so
+  // without this, setting `.hidden = true` on a `.btn` from JS (e.g.
+  // js/flappy-game.js hiding "Commencer" once play starts) has no visual
+  // effect at all.
+  &[hidden] {
+    display: none;
+  }
 }

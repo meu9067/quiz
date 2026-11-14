@@ -49,11 +49,6 @@
 
   }
 
-  &.is-playing {
-    .btn {
-      display: none;
-    }
-  }
 }
 
 .flappy-bird {
@@ -101,21 +96,31 @@
   }
 }
 
-// A single triangular peak per obstacle (no gap to fly through, like the
-// old pipes) — the bird just needs enough altitude to clear its height.
-// Positioned at the field's left edge and moved entirely with a
-// `transform: translateX(...)` set by js/flappy-game.js — this keeps
-// mountains, clouds, and the bird on the same coordinate system
-// (screen-space x), separate from the world-space `distance` the game
-// tracks internally.
+// A single obstacle per cat cutout (no gap to fly through, like the old
+// pipes) — the bird just needs enough altitude to clear its height. Each
+// <img> (src from MOUNTAIN_IMAGES in js/flappy-game.js) gets its width and
+// height set inline per-instance — height is randomized and width is
+// derived from it using the image's natural aspect ratio, so resizing never
+// distorts the picture. Positioned at the field's left edge and moved
+// entirely with a `transform: translateX(...)` (and, when flipped,
+// `scaleX(-1)`) set by js/flappy-game.js — this keeps mountains, clouds, and
+// the bird on the same coordinate system (screen-space x), separate from
+// the world-space `distance` the game tracks internally.
+//
+// transform-origin is deliberately left at its default (center center): a
+// flip has to mirror the image around its own center to stay inside its
+// bottom-anchored box. Flipping around an edge instead (as a previous
+// version of this rule did, for a vertical flip around the bottom edge)
+// reflects most of the image outside the box, past the field's
+// `overflow: hidden` — so the mountain vanishes visually while its
+// (unflipped, full-size) collision box stays exactly where it was, leaving
+// the bird able to hit something invisible.
 .flappy-mountain {
   position: absolute;
   bottom: 0;
   left: 0;
   z-index: 1;
-  width: 70px; // keep in sync with MOUNTAIN_WIDTH in js/flappy-game.js
-  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
-  background: linear-gradient(180deg, #e2e8f0 0%, #8d6e63 18%, #5d4037 100%);
+  display: block;
 }
 
 // Purely decorative, drawn behind the bird/mountains and drifting past
@@ -189,8 +194,10 @@
   inset: 0;
   z-index: 4;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1rem;
   padding: 1.5rem;
   text-align: center;
   font-size: 1.5rem;
@@ -200,6 +207,13 @@
   pointer-events: none;
   &[hidden] {
     display: none;
+  }
+
+  // The overlay itself stays click-through (see pointer-events above, needed
+  // so it doesn't swallow flaps/clicks while hidden-but-still-mounted) — the
+  // "Play again" button it contains has to opt back in to be clickable.
+  .flappy-overlay__replay {
+    pointer-events: auto;
   }
 }
 

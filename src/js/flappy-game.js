@@ -36,9 +36,16 @@
 // play has begun, e.g. hiding a "click to flap" hint.
 //
 // Optional attributes on the container:
-//   data-flappy-max-losses     collisions allowed before losing for good
-//                              (default 3) — each one short of that resets
-//                              the bird to the start to try the run again.
+//   data-flappy-max-losses     collisions allowed per attempt before that
+//                              attempt is lost (default 5) — each one short
+//                              of that resets the bird to the start to try
+//                              the same attempt again.
+//   data-flappy-max-attempts   how many full attempts (each with its own
+//                              data-flappy-max-losses budget) the player
+//                              gets before a loss is locked in for good
+//                              (default 3) — losing an attempt with at
+//                              least one left shows a "Réessayer" button
+//                              instead of immediately failing the game.
 //   data-flappy-goal-distance  world distance (px) to the goal/finish line
 //                              (default 4000)
 //   data-flappy-storage-key    key used to remember a loss so a page
@@ -77,9 +84,15 @@ export function initFlappyGame() {
   const SPEED = 130; // world-scroll speed, px/s
 
   const MOUNTAIN_SPACING = 320; // px of world distance between mountains
-  const MOUNTAIN_WIDTH = 70; // px — keep in sync with .flappy-mountain's width
-  const MOUNTAIN_MIN_HEIGHT = 90; // px, measured up from the field's floor
-  const MOUNTAIN_MAX_HEIGHT = 220; // px
+  const MOUNTAIN_MIN_HEIGHT = 60; // px, measured up from the field's floor
+  const MOUNTAIN_MAX_HEIGHT = 260; // px — wide range for varied obstacle sizes
+  // Each entry's `ratio` (natural width / natural height) keeps a mountain's
+  // rendered width proportional to whatever height it's randomly given, so
+  // resizing never stretches the image.
+  const MOUNTAIN_IMAGES = [
+    { src: '/images/flappy/flappy-1.png', ratio: 390 / 538 },
+    { src: '/images/flappy/flappy-2.png', ratio: 369 / 492 },
+  ];
 
   // Clouds drift at a fraction of the mountains' speed (parallax, like
   // they're further in the background) and never collide with the bird —
@@ -111,11 +124,15 @@ export function initFlappyGame() {
     overlay.hidden = true;
     field.appendChild(overlay);
 
-    const maxLosses = parseInt(game.dataset.flappyMaxLosses, 10) || 3;
+    const maxLosses = parseInt(game.dataset.flappyMaxLosses, 10) || 5;
+    // How many full attempts (each good for up to maxLosses collisions) the
+    // player gets before a loss is locked in for good.
+    const maxAttempts = parseInt(game.dataset.flappyMaxAttempts, 10) || 3;
     const goalDistance = parseInt(game.dataset.flappyGoalDistance, 10) || 4000;
     const storageKey = game.dataset.flappyStorageKey || `flappy-${location.pathname}`;
 
     let losses = 0;
+    let attempt = 1;
     let over = false;
     let started = false;
 
@@ -146,7 +163,9 @@ export function initFlappyGame() {
     let rafId = null;
     let lastTime = null;
 
-    setStatus(`Clique sur « Commencer » pour jouer. Survole les montagnes et atteins le drapeau. ${maxLosses} vies.`);
+    setStatus(
+      `Clique sur « Commencer » pour jouer. Survole les montagnes et atteins le drapeau. ${maxLosses} vies, ${maxAttempts} essais.`
+    );
 
     if (startButton) {
       startButton.addEventListener('click', () => {
@@ -248,24 +267,35 @@ export function initFlappyGame() {
       if (distance + fieldWidth < nextMountainWorldX || nextMountainWorldX > goalDistance - MOUNTAIN_SPACING / 2) return;
 
       const height = MOUNTAIN_MIN_HEIGHT + Math.random() * (MOUNTAIN_MAX_HEIGHT - MOUNTAIN_MIN_HEIGHT);
+      const image = MOUNTAIN_IMAGES[Math.floor(Math.random() * MOUNTAIN_IMAGES.length)];
+      const width = height * image.ratio;
 
-      const el = document.createElement('div');
+      const el = document.createElement('img');
       el.className = 'flappy-mountain';
+      el.src = image.src;
+      el.alt = '';
       el.style.height = `${height}px`;
+      el.style.width = `${width}px`;
+      const flipped = Math.random() < 0.5;
       field.appendChild(el);
 
-      mountains.push({ worldX: nextMountainWorldX, height, el });
+      mountains.push({ worldX: nextMountainWorldX, height, width, el, flipped });
       nextMountainWorldX += MOUNTAIN_SPACING;
     }
 
     function updateMountains() {
       mountains = mountains.filter((mountain) => {
         const screenX = mountain.worldX - distance;
-        if (screenX < -MOUNTAIN_WIDTH) {
+        if (screenX < -mountain.width) {
           mountain.el.remove();
           return false;
         }
-        mountain.el.style.transform = `translateX(${screenX}px)`;
+        // scaleX mirrors the image in place (left/right), so it has to be
+        // composed with (not replace) the translateX used to scroll the
+        // obstacle each frame.
+        mountain.el.style.transform = mountain.flipped
+          ? `translateX(${screenX}px) scaleX(-1)`
+          : `translateX(${screenX}px)`;
         return true;
       });
     }
@@ -304,16 +334,16 @@ export function initFlappyGame() {
       goal.style.transform = `translateX(${screenX}px)`;
     }
 
-    // The visual mountain is a triangle (full height only at its center,
-    // tapering to 0 at both edges — see the clip-path in
-    // scss/components/_flappy-game.scss), so collision needs to follow that
-    // slope rather than treating the whole width as if it were as tall as
-    // the peak — otherwise the bird can "collide" well to the side of the
-    // mountain, where it's visually nowhere near it.
+    // The visual mountain is a cat cutout (see MOUNTAIN_IMAGES above), which
+    // like the old triangle is narrower near its edges than at its center —
+    // so collision follows the same triangular slope approximation rather
+    // than treating the whole width as if it were as tall as the peak —
+    // otherwise the bird can "collide" well to the side of the mountain,
+    // where it's visually nowhere near it.
     const MOUNTAIN_COLLISION_SAMPLES = 6;
 
     function mountainSurfaceHeightAt(mountain, localX) {
-      const half = MOUNTAIN_WIDTH / 2;
+      const half = mountain.width / 2;
       const distanceFromPeak = Math.abs(localX - half);
       return Math.max(0, mountain.height * (1 - distanceFromPeak / half));
     }
@@ -322,7 +352,7 @@ export function initFlappyGame() {
       return mountains.some((mountain) => {
         const screenX = mountain.worldX - distance;
         const overlapStart = Math.max(birdX, screenX);
-        const overlapEnd = Math.min(birdX + birdSize, screenX + MOUNTAIN_WIDTH);
+        const overlapEnd = Math.min(birdX + birdSize, screenX + mountain.width);
         if (overlapStart >= overlapEnd) return false; // no horizontal overlap at all
 
         // Sample a few points across the bird/mountain overlap and check
@@ -352,8 +382,13 @@ export function initFlappyGame() {
       bird.classList.add('is-hit');
 
       if (losses >= maxLosses) {
-        setStatus('Touché ! Plus de vies...');
-        window.setTimeout(onLose, HIT_PAUSE_MS);
+        if (attempt < maxAttempts) {
+          setStatus('Touché ! Plus de vies pour cet essai...');
+          window.setTimeout(onAttemptLost, HIT_PAUSE_MS);
+        } else {
+          setStatus('Touché ! Plus de vies...');
+          window.setTimeout(onLose, HIT_PAUSE_MS);
+        }
         return;
       }
 
@@ -366,17 +401,44 @@ export function initFlappyGame() {
       cancelAnimationFrame(rafId);
       setStatus('Tu as atteint le drapeau ! 🎉');
       showAlert('is-won', 'Gagné !');
-      showOverlay('Gagné ');
+      showOverlay('Gagné ', { label: 'Rejouer', onClick: playAgain });
 
       SiteGameUI.revealWinForm('flappy');
 
       game.dispatchEvent(new CustomEvent('flappy-game:won', { bubbles: true }));
     }
 
+    // An attempt runs out of lives, but there's at least one attempt left —
+    // this is a softer stop than onLose: it freezes the game and offers a
+    // "Réessayer" button instead of immediately locking the player out via
+    // SiteCookie/goToDefeat (that only happens once maxAttempts is used up,
+    // see onLose).
+    function onAttemptLost() {
+      over = true;
+      attempt += 1;
+      const attemptsLeft = maxAttempts - attempt + 1;
+      setStatus(`Perdu ! Il te reste ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''}.`);
+      showAlert('is-lost', `Perdu ! Il te reste ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''} sur ${maxAttempts}.`);
+      showOverlay('Perdu !', { label: 'Réessayer', onClick: retryAttempt });
+    }
+
+    // Re-arms the game for a brand-new attempt (fresh lives) after
+    // onAttemptLost — `attempt` itself was already incremented there.
+    function retryAttempt() {
+      over = false;
+      losses = 0;
+      overlay.hidden = true;
+      if (alertEl) alertEl.hidden = true;
+      field.classList.remove('is-hit');
+      bird.classList.remove('is-hit');
+      setStatus(`Survole les montagnes et atteins le drapeau. ${maxLosses} vies.`);
+      startRun();
+    }
+
     function onLose() {
       over = true;
       setStatus('Plus de vies — tu as perdu cette fois-ci.');
-      showAlert('is-lost', 'Perdu ! Tu as utilisé tes 3 vies — reviens un autre jour pour réessayer.');
+      showAlert('is-lost', `Perdu ! Tu as utilisé tes ${maxAttempts} essais — reviens un autre jour pour réessayer.`);
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
       game.dispatchEvent(new CustomEvent('flappy-game:lost', { bubbles: true }));
@@ -395,9 +457,39 @@ export function initFlappyGame() {
       alertEl.hidden = false;
     }
 
-    function showOverlay(message) {
-      overlay.textContent = message;
+    function showOverlay(message, button) {
+      overlay.textContent = '';
+
+      const text = document.createElement('p');
+      text.textContent = message;
+      overlay.appendChild(text);
+
+      if (button) {
+        const actionButton = document.createElement('button');
+        actionButton.type = 'button';
+        actionButton.className = 'btn flappy-overlay__replay';
+        actionButton.textContent = button.label;
+        actionButton.addEventListener('click', button.onClick);
+        overlay.appendChild(actionButton);
+      }
+
       overlay.hidden = false;
+    }
+
+    // Lets a won run be replayed for fun — a win never locks the game the
+    // way a final loss does (see the SiteCookie check near the top), so
+    // this just re-arms the same state a fresh start would: clear `over`,
+    // reset the lives/attempts counters, hide the win banners, and kick off
+    // a new run.
+    function playAgain() {
+      over = false;
+      losses = 0;
+      attempt = 1;
+      overlay.hidden = true;
+      if (alertEl) alertEl.hidden = true;
+      field.classList.remove('is-hit');
+      setStatus(`Survole les montagnes et atteins le drapeau. ${maxLosses} vies.`);
+      startRun();
     }
   });
 }
