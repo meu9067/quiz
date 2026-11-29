@@ -6,8 +6,14 @@
 // `data-memory-grid`, and status text is written to `[data-memory-status]`
 // inside the same container.
 //
-// Optional `data-memory-pairs="8"` on the container controls how many pairs
-// are dealt (defaults to 8, filling a 4x4 grid of 16 cards).
+// Card faces come from the page itself: an `<img>` per face inside a
+// `[data-memory-images]` element (hidden, used only as a source list — one
+// image per pair). If no images are provided, emoji symbols are used as a
+// fallback so the game still works without markup changes.
+//
+// Optional `data-memory-pairs="8"` on the container caps how many pairs are
+// dealt. Without it, all available images (or, lacking images, all emoji
+// symbols) are used.
 //
 // On a full match, this shows `#memory-form-wrapper` (if present on the
 // page) so a page can gate a form — e.g. "claim your win" — behind
@@ -25,12 +31,20 @@ export function initMemoryGame() {
     const status = game.querySelector('[data-memory-status]');
     if (!grid) return;
 
-    const pairCount = Math.min(
-      parseInt(game.dataset.memoryPairs, 10) || 8,
-      SYMBOLS.length
-    );
+    const imagesContainer = game.querySelector('[data-memory-images]');
+    const imageSrcs = imagesContainer
+      ? [...imagesContainer.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+      : [];
 
-    const deck = shuffle([...SYMBOLS.slice(0, pairCount), ...SYMBOLS.slice(0, pairCount)]);
+    const faces = imageSrcs.length ? imageSrcs : SYMBOLS;
+    const isImageFaces = imageSrcs.length > 0;
+
+    const requestedPairs = parseInt(game.dataset.memoryPairs, 10);
+    const pairCount = Number.isNaN(requestedPairs)
+      ? faces.length
+      : Math.min(requestedPairs, faces.length);
+
+    const deck = shuffle([...faces.slice(0, pairCount), ...faces.slice(0, pairCount)]);
 
     let firstCard = null;
     let secondCard = null;
@@ -39,7 +53,7 @@ export function initMemoryGame() {
 
     grid.innerHTML = '';
     deck.forEach((value) => grid.appendChild(createCard(value)));
-    setStatus(`0 / ${pairCount} paires trouvées`);
+    setStatus(`0/${pairCount} <span>paires trouvées</span>`);
 
     function createCard(value) {
       const card = document.createElement('button');
@@ -47,9 +61,12 @@ export function initMemoryGame() {
       card.className = 'memory-card';
       card.dataset.value = value;
       card.setAttribute('aria-label', 'Carte mémoire, face cachée');
+      const front = isImageFaces
+        ? `<img src="${value}" alt="" class="memory-card__image">`
+        : value;
       card.innerHTML = `
         <span class="memory-card__face memory-card__face--back" aria-hidden="true">?</span>
-        <span class="memory-card__face memory-card__face--front" aria-hidden="true">${value}</span>
+        <span class="memory-card__face memory-card__face--front" aria-hidden="true">${front}</span>
       `;
       card.addEventListener('click', () => onCardClick(card));
       return card;
@@ -71,8 +88,10 @@ export function initMemoryGame() {
       if (firstCard.dataset.value === secondCard.dataset.value) {
         firstCard.classList.add('is-matched');
         secondCard.classList.add('is-matched');
+        pulseMatch(firstCard);
+        pulseMatch(secondCard);
         matchedCount += 1;
-        setStatus(`${matchedCount} / ${pairCount} paires trouvées`);
+        setStatus(`${matchedCount}/${pairCount} <span>paires trouvées</span>`);
         resetTurn();
 
         if (matchedCount === pairCount) {
@@ -93,16 +112,29 @@ export function initMemoryGame() {
       lockBoard = false;
     }
 
+    function pulseMatch(card) {
+      card.classList.add('is-pulsing');
+      card.addEventListener(
+        'animationend',
+        () => card.classList.remove('is-pulsing'),
+        { once: true }
+      );
+    }
+
     function onWin() {
-      setStatus(`Tu as trouvé les ${pairCount} paires ! 🎉`);
+      setStatus(`<div>Tu as trouvé les ${pairCount} paires ! 🎉</div>`);
 
       SiteGameUI.revealWinForm('memory');
 
       game.dispatchEvent(new CustomEvent('memory-game:won', { bubbles: true }));
     }
 
+    // innerHTML, not textContent: status messages are allowed to carry
+    // markup (e.g. a <span> for styling part of the message) — every
+    // message here is a fixed, developer-authored string, never user input,
+    // so there's no injection risk.
     function setStatus(message) {
-      if (status) status.textContent = message;
+      if (status) status.innerHTML = message;
     }
   });
 

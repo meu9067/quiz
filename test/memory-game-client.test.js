@@ -50,6 +50,8 @@ test('matching every pair wins and reveals the win form', async () => {
   for (const [, [first, second]] of byValue) {
     first.click();
     second.click();
+    assert.ok(first.classList.contains('is-pulsing'), 'matched card should pulse');
+    assert.ok(second.classList.contains('is-pulsing'), 'matched card should pulse');
   }
 
   const status = document.querySelector('[data-memory-status]');
@@ -57,6 +59,69 @@ test('matching every pair wins and reveals the win form', async () => {
 
   const formWrapper = document.getElementById('memory-form-wrapper');
   assert.equal(formWrapper.hidden, false);
+});
+
+test('card faces are built from images provided in the markup', async () => {
+  const markup = `
+    <main class="page">
+      <section data-js="memory-game" data-memory-pairs="2">
+        <div data-memory-images hidden>
+          <img src="/images/memory/memory1.png">
+          <img src="/images/memory/memory2.png">
+        </div>
+        <div data-memory-grid></div>
+        <p data-memory-status></p>
+      </section>
+      <section id="memory-form-wrapper" hidden><p>win form</p></section>
+    </main>
+  `;
+  const dom = await renderMemory(markup);
+  const document = dom.window.document;
+
+  const cards = [...document.querySelectorAll('.memory-card')];
+  assert.equal(cards.length, 4);
+
+  const values = cards.map((card) => card.dataset.value).sort();
+  assert.deepEqual(values, [
+    '/images/memory/memory1.png',
+    '/images/memory/memory1.png',
+    '/images/memory/memory2.png',
+    '/images/memory/memory2.png',
+  ]);
+
+  cards.forEach((card) => {
+    const img = card.querySelector('.memory-card__face--front img');
+    assert.ok(img, 'front face should render an image');
+    assert.equal(img.getAttribute('src'), card.dataset.value);
+  });
+});
+
+test('without a pairs attribute, every image provided is used', async () => {
+  const markup = `
+    <main class="page">
+      <section data-js="memory-game">
+        <div data-memory-images hidden>
+          <img src="/images/memory/memory1.png">
+          <img src="/images/memory/memory2.png">
+          <img src="/images/memory/memory3.png">
+        </div>
+        <div data-memory-grid></div>
+        <p data-memory-status></p>
+      </section>
+      <section id="memory-form-wrapper" hidden><p>win form</p></section>
+    </main>
+  `;
+  const dom = await renderMemory(markup);
+  const document = dom.window.document;
+
+  const cards = [...document.querySelectorAll('.memory-card')];
+  assert.equal(cards.length, 6);
+
+  const uniqueValues = new Set(cards.map((card) => card.dataset.value));
+  assert.deepEqual(
+    [...uniqueValues].sort(),
+    ['/images/memory/memory1.png', '/images/memory/memory2.png', '/images/memory/memory3.png']
+  );
 });
 
 test('mismatched cards flip back and do not count as matched', async () => {

@@ -1,5 +1,6 @@
 // The <main> wrapper and generic hero/page-level styles.
 @use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
 
 main.page {
   max-width: 1260px;
@@ -9,10 +10,16 @@ main.page {
   width: 80vw;
   border-radius: 10px;
   box-shadow: 10px 10px 30px rgba(0, 0, 0, 0.4);
+
+  @include below-tablet {
+    padding: $spacing-small;
+  }
+
 }
 
 h1 {
   text-align: center;
+  font-family: $font-family-2 !important;
 }
 
 #day-greeting {

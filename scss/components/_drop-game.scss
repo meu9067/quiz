@@ -1,6 +1,7 @@
 // Drag-and-drop game: drop field/target, floating draggable objects, and
 // their animations.
 @use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
 
 .drop-field {
   position: relative;
@@ -8,6 +9,10 @@
   border-radius: 12px;
   margin: $spacing 0;
   overflow: hidden;
+
+  @include below-tablet {
+    margin: $spacing-small 0;
+  }
 }
 
 .drop-box {

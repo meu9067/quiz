@@ -1,0 +1,27 @@
+form {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  flex-direction: row;
+
+  .btn {
+    margin: 0;
+  }
+
+  .form-status--success, .form-status--error {
+    flex-basis: 100%
+  }
+
+  label {
+    font-size: 1.25rem;
+    flex: 1;
+    max-width: 500px;
+  }
+  input {
+    border: 2px solid #000;
+    font-size: 1.5rem;
+    padding: 1rem;
+    border-radius: 12px;
+  }
+}

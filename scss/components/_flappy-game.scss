@@ -2,6 +2,7 @@
 // mountains (obstacles) and clouds (decorative only) — all built/positioned
 // by js/flappy-game.js, not markup.
 @use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
 
 .flappy-field {
   position: relative;
@@ -15,6 +16,10 @@
   background: linear-gradient(#bfe9ff, #eaffea);
   touch-action: none;
   cursor: pointer;
+
+  @include below-tablet {
+    margin: $spacing-small auto;
+  }
 
   // A full-field red flash the instant a collision happens — layered on
   // top of everything (mountains/clouds/bird all use lower z-indexes) via
@@ -226,6 +231,10 @@
   border-radius: 8px;
   font-weight: 700;
   text-align: center;
+
+  @include below-tablet {
+    margin: $spacing-small 0 0;
+  }
 
   &.is-lost {
     background: #fee2e2;

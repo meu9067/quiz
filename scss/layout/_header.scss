@@ -1,5 +1,6 @@
 // Site-wide header bar: brand link and nav list.
 @use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
 
 .site-header {
   display: flex;
@@ -8,6 +9,10 @@
   padding: $spacing ($spacing * 1.5);
   background: transparent;
   border-bottom: 1px solid #e5e7eb;
+
+  @include below-tablet {
+    padding: $spacing-small ($spacing-small * 1.5);
+  }
 
   &__brand a {
     font-weight: 700;
@@ -23,6 +28,10 @@
     margin: 0;
     padding: 0;
     text-transform: capitalize;
+
+    @include below-tablet {
+      gap: $spacing-small;
+    }
 
     a {
       color: $color-text;

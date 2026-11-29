@@ -1,11 +1,11 @@
 @use '../abstracts/variables' as *;
-
+@use '../mixins/breakpoints' as *;
 
 .page.page--defeat {
   background: #ef4444;
   border: 20px solid #fff;
   border-radius: 8px;
-position: relative;
+  position: relative;
 
 
   .hamilton {
@@ -15,6 +15,10 @@ position: relative;
     left: 1vw;
     top: 50%;
     transform: translateY(-50%);
+
+    @include below-tablet {
+      display: none;
+    }
   }
 
   .bar-wrapper {
@@ -31,6 +35,8 @@ position: relative;
       top: 50%;
       transform: translate(-50%, -50%);
       z-index: 0;
+      border-radius: 20px;
+
     }
 
     .bar {
@@ -42,10 +48,16 @@ position: relative;
       flex-direction: column;
       justify-content: center;
       background-repeat: no-repeat;
-
       padding: 10px;
       position: relative;
       z-index: 1;
+        @include below-tablet {
+       background: #fff;
+          height: auto;
+          border-radius: 20px;
+          margin-top: $spacing;
+      }
+
     }
   }
 
@@ -61,13 +73,13 @@ position: relative;
   }
   h3 {
     margin-top: 0;
-    font-family: $font-family-2;
+    font-family: $font-family-1;
     font-size: 2rem;
     margin-bottom: 0.5rem;
     color: #fff;
   }
   h4 {
-    font-family: $font-family-2;
+    font-family: $font-family-1;
     font-size: 1.4rem;
     line-height: 1;
     margin-top: 0.5rem;
@@ -80,6 +92,10 @@ position: relative;
   p {
     color: #00bf63;
     font-size: 1.3rem;
+    margin: $spacing;
+    @include below-tablet {
+      margin: $spacing-small;
+    }
   }
 
   strong {

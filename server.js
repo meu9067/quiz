@@ -35,7 +35,11 @@ function formatDateSlug(date) {
 
 // --- Build a lookup of forms per page from config/forms.js ---
 // e.g. { contact: { contact: {...} }, home: { newsletter: {...} } }
+// `dayLabels` (date slug -> readable label) is a sibling export, not a form
+// itself — skipped here via the `.page` check so it doesn't end up as a
+// bogus `formsByPage[undefined]` entry.
 const formsByPage = Object.entries(formsConfig).reduce((acc, [id, form]) => {
+  if (!form || typeof form !== 'object' || !form.page) return acc;
   acc[form.page] = acc[form.page] || {};
   acc[form.page][id] = { id, ...form };
   return acc;
@@ -147,7 +151,13 @@ pageNames.forEach((name) => {
       title: pageTitle(name),
       pageName: name,
       pages: pageNames, // handy for building nav links in header partial
-      days: dayPageNames, // all day pages that exist on disk, so this list stays in sync automatically
+      days: dayPageNames.map((slug) => ({
+        slug,
+        // Falls back to a generic label for any day page that exists on
+        // disk but isn't (yet) registered in config/forms.js's `days` (e.g.
+        // a scratch/test page) — keeps the listing from crashing on those.
+        label: formsConfig.dayLabels[slug] || 'Page libre',
+      })), // all day pages that exist on disk, so this list stays in sync automatically
       formsByName: formsByPage[name] || {},
       todayDateSlug: formatDateSlug(getCurrentDate()),
       testDateOverride: TEST_DATE_OVERRIDE || '',

@@ -86,13 +86,37 @@ export function initFlappyGame() {
   const MOUNTAIN_SPACING = 320; // px of world distance between mountains
   const MOUNTAIN_MIN_HEIGHT = 60; // px, measured up from the field's floor
   const MOUNTAIN_MAX_HEIGHT = 260; // px — wide range for varied obstacle sizes
+  // Fallback set, used only when a page doesn't supply its own mountain
+  // images via `[data-flappy-mountain-images]` (see getMountainImages below).
   // Each entry's `ratio` (natural width / natural height) keeps a mountain's
   // rendered width proportional to whatever height it's randomly given, so
   // resizing never stretches the image.
-  const MOUNTAIN_IMAGES = [
+  const DEFAULT_MOUNTAIN_IMAGES = [
     { src: '/images/flappy/flappy-1.png', ratio: 390 / 538 },
     { src: '/images/flappy/flappy-2.png', ratio: 369 / 492 },
   ];
+
+  // Reads the mountain images straight from the page's own markup — a
+  // hidden `[data-flappy-mountain-images]` container holding one `<img>`
+  // per variant, `width`/`height` attributes set to the image's natural
+  // size (so the ratio can be read without waiting for the image to load).
+  // Falls back to DEFAULT_MOUNTAIN_IMAGES when a page doesn't provide one,
+  // so existing pages/tests keep working untouched.
+  function getMountainImages(game) {
+    const template = game.querySelector('[data-flappy-mountain-images]');
+    if (!template) return DEFAULT_MOUNTAIN_IMAGES;
+
+    const images = Array.from(template.querySelectorAll('img'))
+      .map((img) => {
+        const width = img.naturalWidth || parseInt(img.getAttribute('width'), 10);
+        const height = img.naturalHeight || parseInt(img.getAttribute('height'), 10);
+        if (!width || !height) return null;
+        return { src: img.getAttribute('src'), ratio: width / height };
+      })
+      .filter(Boolean);
+
+    return images.length ? images : DEFAULT_MOUNTAIN_IMAGES;
+  }
 
   // Clouds drift at a fraction of the mountains' speed (parallax, like
   // they're further in the background) and never collide with the bird —
@@ -115,6 +139,8 @@ export function initFlappyGame() {
     const alertEl = game.querySelector('[data-flappy-alert]');
     const startButton = game.querySelector('[data-flappy-start]');
     if (!field || !bird) return;
+
+    const mountainImages = getMountainImages(game);
 
     // A banner layered directly on top of the (now-frozen) field itself —
     // `alertEl`/`status` sit below the field in the markup and are easy to
@@ -267,7 +293,7 @@ export function initFlappyGame() {
       if (distance + fieldWidth < nextMountainWorldX || nextMountainWorldX > goalDistance - MOUNTAIN_SPACING / 2) return;
 
       const height = MOUNTAIN_MIN_HEIGHT + Math.random() * (MOUNTAIN_MAX_HEIGHT - MOUNTAIN_MIN_HEIGHT);
-      const image = MOUNTAIN_IMAGES[Math.floor(Math.random() * MOUNTAIN_IMAGES.length)];
+      const image = mountainImages[Math.floor(Math.random() * mountainImages.length)];
       const width = height * image.ratio;
 
       const el = document.createElement('img');
@@ -334,7 +360,7 @@ export function initFlappyGame() {
       goal.style.transform = `translateX(${screenX}px)`;
     }
 
-    // The visual mountain is a cat cutout (see MOUNTAIN_IMAGES above), which
+    // The visual mountain is a cat cutout (see getMountainImages above), which
     // like the old triangle is narrower near its edges than at its center —
     // so collision follows the same triangular slope approximation rather
     // than treating the whole width as if it were as tall as the peak —

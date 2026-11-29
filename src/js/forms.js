@@ -20,16 +20,25 @@
 // `radio` field type in views/partials/form.hbs) and this handler will treat
 // any other choice in that input's name-group as a validation failure.
 //
+// A free-text quiz works the same way but compares a typed value instead of
+// a picked option: mark that input with `data-correct-answer="<answer>"`
+// (see the `textQuiz` field type in views/partials/form.hbs) and this
+// handler treats anything that doesn't match, case-insensitively and
+// trimmed, as a validation failure.
+//
 // A form can also persist a field's value as a top-level field in the
 // shared site cookie on success by setting `data-save-cookie-field="<fieldName>"`
 // on the <form> (driven by the `saveToCookie` config option — see
 // config/forms.js). Storage goes through SiteCookie (see js/site-cookie.js)
 // so this doesn't create its own cookie.
 //
-// A quiz-style form (one using `data-correct`) can also be limited to a
-// number of wrong tries by setting `data-max-attempts="<n>"` on the <form>
-// (driven by the `maxAttempts` config option — see config/forms.js). Once a
-// wrong answer has been submitted more than `maxAttempts` times, the form
+// A quiz-style form (one using `data-correct`) — or any other form that
+// declares `maxAttempts` (e.g. a text field validated with `pattern`) — can
+// be limited to a number of wrong tries by setting `data-max-attempts="<n>"`
+// on the <form> (driven by the `maxAttempts` config option — see
+// config/forms.js). Both a failed native validation (required/pattern/etc.)
+// and an incorrect `data-correct` choice count as a wrong try. Once a wrong
+// answer has been submitted more than `maxAttempts` times, the form
 // locks: `data-lockout-message` (or `lockoutMessage` in config) is shown
 // instead of the usual error, every field is disabled, the whole page dims
 // (via js/site-page-fade.js, like js/hangman-game.js and js/drop-game.js do
@@ -74,9 +83,27 @@ export function initForms() {
 
       if (!form.checkValidity()) {
         form.reportValidity();
+
+        if (maxAttempts) {
+          wrongAttempts += 1;
+
+          if (wrongAttempts > maxAttempts) {
+            SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
+            lockForm(form, status);
+            SitePageFade.fadeOut();
+            form.dispatchEvent(new CustomEvent('form:locked', { bubbles: true, detail: { form } }));
+            goToDefeat();
+            return;
+          }
+        }
+
         setStatus(
           status,
-          form.dataset.errorMessage || 'Merci de corriger les champs en surbrillance et de réessayer.',
+          withRemainingAttempts(
+            form.dataset.errorMessage || 'Merci de corriger les champs en surbrillance et de réessayer.',
+            maxAttempts,
+            wrongAttempts
+          ),
           'error'
         );
         return;
@@ -96,7 +123,11 @@ export function initForms() {
 
         setStatus(
           status,
-          form.dataset.errorMessage || 'Cette réponse n\'est pas tout à fait bonne — réessaie.',
+          withRemainingAttempts(
+            form.dataset.errorMessage || 'Cette réponse n\'est pas tout à fait bonne — réessaie.',
+            maxAttempts,
+            wrongAttempts
+          ),
           'error'
         );
         return;
@@ -148,6 +179,18 @@ export function initForms() {
     });
   }
 
+  function withRemainingAttempts(message, maxAttempts, wrongAttempts) {
+    if (!maxAttempts) return message;
+
+    const remaining = maxAttempts - wrongAttempts;
+    const suffix =
+      remaining > 0
+        ? ` (il te reste ${remaining} erreur${remaining > 1 ? 's' : ''} possible${remaining > 1 ? 's' : ''})`
+        : ' (attention, la prochaine erreur sera fatale)';
+
+    return `${message}${suffix}`;
+  }
+
   function hasCorrectAnswers(form) {
     const groupNames = new Set(
       [...form.querySelectorAll('[data-correct]')].map((el) => el.name)
@@ -156,6 +199,14 @@ export function initForms() {
     for (const name of groupNames) {
       const checked = form.querySelector(`[name="${name}"]:checked`);
       if (!checked || checked.dataset.correct !== 'true') {
+        return false;
+      }
+    }
+
+    for (const field of form.querySelectorAll('[data-correct-answer]')) {
+      const expected = (field.dataset.correctAnswer || '').trim().toLowerCase();
+      const actual = (field.value || '').trim().toLowerCase();
+      if (actual !== expected) {
         return false;
       }
     }

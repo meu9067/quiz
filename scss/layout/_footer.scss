@@ -1,11 +1,16 @@
 // Site-wide footer bar.
 @use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
 
 .site-footer {
   text-align: center;
   padding: $spacing;
   color: #6b7280;
   font-size: 0.875rem;
+
+  @include below-tablet {
+    padding: $spacing-small;
+  }
 }
 
 .site-footer__clear-cookies {

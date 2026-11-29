@@ -4,7 +4,7 @@
   {{#if days.length}}
     <ul id="days-list">
       {{#each days}}
-        <li><a href="/day/{{this}}?date=true">{{this}}</a></li>
+        <li><a href="/day/{{this.slug}}?date=true">{{this.slug}}</a> — {{this.label}}</li>
       {{/each}}
     </ul>
   {{else}}

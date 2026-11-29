@@ -1,14 +1,31 @@
 <section>
-  <h1>Jour {{date}}</h1>
-  <p>Cette page a été générée pour le <strong>{{date}}</strong>.</p>
-  <p id="day-greeting"></p>
+    <h1>Jour {{date}}</h1>
+    <p>Cette page a été générée pour le <strong>{{date}}</strong>.</p>
+    <p id="day-greeting"></p>
 </section>
 
-<section data-js="memory-game" data-memory-pairs="8">
-  <h2>Jeu de mémoire</h2>
-  <p>Retourne les cartes et trouve les 8 paires pour débloquer le formulaire du jour.</p>
-  <div class="memory-grid" data-memory-grid></div>
-  <p data-memory-status></p>
+<section data-js="memory-game" class="memory-game">
+    <div class="section-left">
+        <h2>MEMORY FAMILY</h2>
+        <p>Retourne les cartes et trouve les 8 paires qui vont ensemble 😉</p>
+        <p data-memory-status></p>
+    </div>
+
+    <div class="section-right">
+        <div class="memory-grid" data-memory-grid></div>
+
+        <div data-memory-images hidden>
+            <img src="/images/memory/memory1.png">
+            <img src="/images/memory/memory2.png">
+            <img src="/images/memory/memory3.png">
+            <img src="/images/memory/memory4.png">
+            <img src="/images/memory/memory5.png">
+            <img src="/images/memory/memory6.png">
+            <img src="/images/memory/memory7.png">
+            <img src="/images/memory/memory8.png">
+        </div>
+    </div>
+
 </section>
 
 {{> win-form-wrapper id="memory" heading="Tu as trouvé toutes les paires ! 🎉" form=formsByName.dayMemory1109}}

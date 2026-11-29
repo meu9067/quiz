@@ -1,0 +1,29 @@
+@use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
+
+.charles {
+
+  h2 {
+    color:#4a631b;
+
+  }
+
+  h3 {
+    font-family: $font-family-2;
+    color:#ef4444;
+    font-size: 1rem;
+  }
+  .images {
+    display: grid;
+    grid-template-columns: 1.8fr 0.8fr 0.8fr 1fr 1.4fr;
+    justify-content: center;
+    align-items: center;
+
+    div {
+      flex: 1;
+    }
+    img {
+      width: 100%;
+    }
+  }
+}

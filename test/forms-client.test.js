@@ -174,7 +174,7 @@ test('a quiz with data-max-attempts allows one wrong answer before locking', asy
   form.querySelector('[value="a"]').checked = true;
   submit(form);
 
-  assert.equal(status.textContent, 'Not quite — try again.');
+  assert.equal(status.textContent, 'Not quite — try again. (attention, la prochaine erreur sera fatale)');
   assert.ok(status.classList.contains('form-status--error'));
   assert.equal(form.querySelector('[value="b"]').disabled, false, 'inputs stay enabled after the first miss');
   const { SiteCookie } = await import('../src/js/site-cookie.js');

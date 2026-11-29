@@ -1,6 +1,7 @@
 <form
   id="{{id}}-form"
   data-js="form"
+  novalidate
   data-success-message="{{successMessage}}"
   data-error-message="{{errorMessage}}"
   {{#if saveToCookie}}data-save-cookie-field="{{saveToCookie}}"{{/if}}
@@ -33,6 +34,17 @@
           </label>
         {{/each}}
       </fieldset>
+    {{else if (eq type "textQuiz")}}
+      <label>
+        {{label}}
+        <input
+          type="text"
+          name="{{name}}"
+          {{#if required}}required{{/if}}
+          data-correct-answer="{{correctAnswer}}"
+          autocomplete="off"
+        />
+      </label>
     {{else if (eq type "image")}}
       <fieldset class="image-choice">
         <legend>{{label}}</legend>

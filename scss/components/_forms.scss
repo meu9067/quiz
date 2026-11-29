@@ -1,18 +1,23 @@
 // Shared form styling: fields, checkboxes/radios, and the image-choice
 // picker used by quizzes.
 @use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
 
 form {
   display: flex;
   flex-direction: column;
   gap: $spacing;
 
+  @include below-tablet {
+    gap: $spacing-small;
+  }
+
   label {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
     font-weight: 600;
-    font-family: $font-family-2;
+    font-family: $font-family-1;
   }
 
   input,
@@ -41,6 +46,7 @@ form {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    flex-basis: 100%;
 
     legend {
       font-weight: 600;
@@ -62,6 +68,7 @@ form {
   }
 
   .image-choice {
+
 
     &__options {
       display: flex;
@@ -121,6 +128,7 @@ form {
 [data-form-status] {
   margin: 0;
   font-weight: 600;
+  flex-basis: 100%;
 
   &.form-status--success {
     color: #15803d;
