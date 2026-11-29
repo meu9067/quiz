@@ -1,0 +1,227 @@
+// Reusable crane stacking game — opt in with `data-js="crane-game"` on any
+// container. No page-specific JS is required. A crane carries a block back
+// and forth; pressing the drop button freezes its horizontal position and
+// drops it vertically. Each block must land within ALIGNMENT_TOLERANCE_RATIO
+// (60%) of its width of the previous block's position (or the centered base
+// for the first block) — i.e. it just needs to meaningfully overlap, not be
+// dead-center.
+// A miss drops the block out of the field and loses the entire attempt;
+// place five blocks without missing to win.
+//
+// The drop itself animates over FALL_DURATION_MS (see scss/components/_crane-game.scss
+// for the matching CSS transition) — the style change that starts it is
+// applied two animation frames after the block is first painted at the
+// crane's height, not one. A single rAF can still land in the same paint as
+// the initial inline styles on some browsers, which skips the transition
+// entirely and makes the block jump straight to its end position — with
+// overflow: hidden and a miss sending it below the field, that jump reads as
+// the block just vanishing instead of falling.
+//
+// Expected markup inside the container:
+//   data-crane-field       positioned viewport for the crane and blocks
+//   data-crane-carriage    crane head (positioned horizontally by this script)
+//     data-crane-held      one reusable held block inside the carriage
+//   data-crane-stack       positioned overlay for blocks already landed
+//   data-crane-drop        button to release the held block / retry after a miss
+//   data-crane-status      text for instructions and the stack/attempt count
+//   data-crane-alert       prominent win/loss message (initially hidden)
+// The field also needs a centered `.crane-base` beneath the stack. Block
+// elements are cloned from the held block and created by this script.
+// See scss/components/_crane-game.scss for the field, crane and block sizes.
+//
+// Optional attributes on the container:
+//   data-crane-max-attempts  full towers the player can try before a final
+//                            loss (default 2; a miss resets the whole tower)
+//   data-crane-storage-key   remembers a final loss across refreshes (defaults
+//                            to `crane-<path>`, derived from the URL, like
+//                            the other day games). Uses the shared SiteCookie
+//                            with `{ date: SiteDate.todaySlug(), failed: true }`.
+//
+// On five successful drops, `SiteGameUI.revealWinForm('crane')` unhides
+// `#crane-form-wrapper` (rendered by win-form-wrapper.hbs); no loss is saved
+// on a win. After the last failed attempt, the game records the loss, fades
+// the page with SitePageFade and redirects via SiteGameUI.goToDefeat(). An
+// already-recorded loss immediately locks the button and redirects on load.
+import { SiteCookie } from './site-cookie.js';
+import { SiteDate } from './site-date.js';
+import { SiteGameUI } from './site-game-ui.js';
+import { SitePageFade } from './site-page-fade.js';
+
+// How long a drop (successful or missed) takes to animate, and how long the
+// crane takes to sway from one side to the other — both slower than the
+// first pass at this game, which felt instant rather than animated. Keep
+// FALL_DURATION_MS in sync with the `top` transition duration in
+// scss/components/_crane-game.scss.
+const FALL_DURATION_MS = 900;
+const SWAY_PERIOD_MS = 1400;
+// Matches .crane-base's height in scss/components/_crane-game.scss, so the
+// first block lands exactly on top of the floor instead of floating above
+// it or sinking into it.
+const FLOOR_HEIGHT_PX = 32;
+// How far a block's center can drift from the target (previous block's
+// center, or the field's center for the first one) and still count as a
+// landing, as a fraction of the block's width — i.e. the block is allowed
+// to be off-center as long as it still overlaps the target by at least
+// (1 - 2 * ALIGNMENT_TOLERANCE_RATIO) of its width. A block that visibly
+// rests on the stack/floor shouldn't be declared a miss just for not being
+// dead-center.
+const ALIGNMENT_TOLERANCE_RATIO = 0.6;
+
+export function initCraneGame() {
+  document.querySelectorAll('[data-js="crane-game"]').forEach((game) => {
+    const field = game.querySelector('[data-crane-field]');
+    const carriage = game.querySelector('[data-crane-carriage]');
+    const held = game.querySelector('[data-crane-held]');
+    const stack = game.querySelector('[data-crane-stack]');
+    const button = game.querySelector('[data-crane-drop]');
+    const status = game.querySelector('[data-crane-status]');
+    const alert = game.querySelector('[data-crane-alert]');
+    if (!field || !carriage || !held || !stack || !button) return;
+
+    const storageKey = game.dataset.craneStorageKey || `crane-${location.pathname}`;
+    if (SiteCookie.getGame(storageKey)) {
+      button.disabled = true;
+      game.classList.add('is-lost');
+      if (status) status.textContent = 'Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.';
+      if (alert) {
+        alert.hidden = false;
+        alert.classList.add('is-lost');
+        alert.textContent = 'Partie déjà perdue — reviens un autre jour pour réessayer.';
+      }
+      SitePageFade.fadeOut();
+      SiteGameUI.goToDefeat();
+      return;
+    }
+
+    const fieldWidth = field.clientWidth || 360;
+    const fieldHeight = field.clientHeight || 460;
+    const blockWidth = held.offsetWidth || 80;
+    const blockHeight = held.offsetHeight || 40;
+    let placed = 0;
+    let attempt = 1;
+    let waitingForRetry = false;
+    const maxAttempts = Math.max(1, parseInt(game.dataset.craneMaxAttempts, 10) || 2);
+    let x = (fieldWidth - blockWidth) / 2;
+    let animationId;
+
+    function sway(time) {
+      x = (fieldWidth - blockWidth) / 2 + Math.sin(time / SWAY_PERIOD_MS) * Math.max(0, (fieldWidth - blockWidth) * 0.42);
+      carriage.style.left = `${x}px`;
+      animationId = requestAnimationFrame(sway);
+    }
+
+    carriage.style.left = `${x}px`;
+    animationId = requestAnimationFrame(sway);
+    if (status) status.textContent = 'Aligne le bloc et lâche-le pour construire une pile de 5 blocs.';
+
+    button.addEventListener('click', () => {
+      if (waitingForRetry) {
+        waitingForRetry = false;
+        placed = 0;
+        stack.replaceChildren();
+        field.querySelectorAll('[data-crane-block]').forEach((block) => block.remove());
+        game.classList.remove('is-hit');
+        if (alert) alert.hidden = true;
+        // The drop that triggered this retry hid the crane's carried-block
+        // preview (see `held.hidden = true` below) and never un-hid it —
+        // so without this, the new attempt's crane swings back and forth
+        // with nothing visibly inside it, reading as if the blocks had
+        // disappeared.
+        held.hidden = false;
+        button.textContent = 'Lâcher le bloc';
+        x = (fieldWidth - blockWidth) / 2;
+        carriage.style.left = `${x}px`;
+        if (status) status.textContent = `Nouvel essai (${attempt} / ${maxAttempts}) : aligne le bloc !`;
+        animationId = requestAnimationFrame(sway);
+        return;
+      }
+      button.disabled = true;
+      cancelAnimationFrame(animationId);
+      held.hidden = true;
+
+      const block = held.cloneNode(true);
+      block.hidden = false;
+      block.removeAttribute('data-crane-held');
+      block.setAttribute('data-crane-block', '');
+      block.classList.remove('crane-held');
+      block.classList.add('crane-block');
+      block.style.left = `${x}px`;
+      block.style.top = '88px';
+      field.appendChild(block);
+      const targetTop = fieldHeight - FLOOR_HEIGHT_PX - (placed + 1) * blockHeight;
+      const targetX = placed ? parseFloat(stack.lastElementChild.style.left) : (fieldWidth - blockWidth) / 2;
+      const missed = Math.abs(x - targetX) > blockWidth * ALIGNMENT_TOLERANCE_RATIO;
+      if (missed) {
+        block.classList.add('is-falling');
+      }
+      // Start the vertical transition two frames after the block has been
+      // painted at the crane's height — a single rAF can still coalesce
+      // with the initial paint in some browsers, silently skipping the CSS
+      // transition and making the block jump (or, past the field's
+      // `overflow: hidden` edge on a miss, appear to just vanish) straight
+      // to its end position instead of visibly falling.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          block.style.top = `${missed ? fieldHeight + blockHeight : targetTop}px`;
+        });
+      });
+      window.setTimeout(() => {
+        if (missed) {
+          block.remove();
+          // The red "miss" flash is shown only now, once the block has
+          // actually finished falling (past the floor and off-field) —
+          // flashing it the instant the button was clicked made the game
+          // look lost before the block had even started its drop.
+          game.classList.add('is-hit');
+          if (attempt < maxAttempts) {
+            attempt += 1;
+            waitingForRetry = true;
+            const remaining = maxAttempts - attempt + 1;
+            if (status) status.textContent = `Le bloc est tombé ! Il te reste ${remaining} essai${remaining > 1 ? 's' : ''}.`;
+            if (alert) {
+              alert.textContent = 'Perdu pour cet essai ! Tu peux réessayer.';
+              alert.classList.add('is-lost');
+              alert.hidden = false;
+            }
+            button.textContent = 'Réessayer';
+            button.disabled = false;
+          } else {
+            game.classList.add('is-lost');
+            if (status) status.textContent = 'Le bloc est tombé — tu as perdu cette fois-ci.';
+            if (alert) {
+              alert.textContent = 'Perdu ! Reviens un autre jour pour réessayer.';
+              alert.classList.add('is-lost');
+              alert.hidden = false;
+            }
+            SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
+            SitePageFade.fadeOut();
+            game.dispatchEvent(new CustomEvent('crane-game:lost', { bubbles: true }));
+            SiteGameUI.goToDefeat();
+          }
+          return;
+        }
+        stack.appendChild(block);
+        block.classList.add('is-stacked');
+        placed += 1;
+        if (placed === 5) {
+          game.classList.add('is-won');
+          if (status) status.textContent = 'Bravo ! Tes 5 blocs tiennent debout ! 🎉';
+          if (alert) {
+            alert.textContent = 'Gagné ! Tu as empilé les 5 blocs.';
+            alert.classList.add('is-won');
+            alert.hidden = false;
+          }
+          SiteGameUI.revealWinForm('crane');
+          game.dispatchEvent(new CustomEvent('crane-game:won', { bubbles: true }));
+          return;
+        }
+        if (status) status.textContent = `${placed} / 5 blocs empilés. Aligne le suivant !`;
+        held.hidden = false;
+        button.disabled = false;
+        animationId = requestAnimationFrame(sway);
+      }, FALL_DURATION_MS);
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initCraneGame);

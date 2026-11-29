@@ -1,0 +1,14 @@
+// Responsive helpers: wrap content in a max-width media query.
+@use '../abstracts/variables' as *;
+
+@mixin below-mobile {
+  @media (max-width: #{$breakpoint-mobile - 1px}) {
+    @content;
+  }
+}
+
+@mixin below-tablet {
+  @media (max-width: #{$breakpoint-tablet - 1px}) {
+    @content;
+  }
+}

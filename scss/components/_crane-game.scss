@@ -1,0 +1,127 @@
+// Crane stacking field: a swaying carriage, falling blocks, and a centered base.
+@use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
+
+.crane-field {
+  position: relative;
+  height: 460px;
+  width: 100%;
+  margin: $spacing auto;
+  overflow: hidden;
+  border: 1px dashed #d1d5db;
+  border-radius: 12px;
+  background: linear-gradient(#bfe9ff, #eaffea);
+
+  @include below-tablet {
+    margin: $spacing-small auto;
+  }
+}
+
+.crane-base {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 180px;
+  height: 32px;
+  transform: translateX(-50%);
+  background: #64748b;
+  border-radius: 4px 4px 0 0;
+}
+
+.crane-stack {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.crane-carriage {
+  position: absolute;
+  top: 0;
+  width: 80px;
+  height: 152px;
+  border-top: 12px solid #475569;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    height: 64px;
+    border-left: 3px solid #475569;
+  }
+}
+
+.crane-held,
+.crane-block {
+  position: absolute;
+  width: 80px;
+  height: 40px;
+  border: 3px solid #b45309;
+  border-radius: 5px;
+  background: #fbbf24;
+  box-shadow: inset 0 -8px 0 rgba(146, 64, 14, 0.18);
+  box-sizing: border-box;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.crane-held {
+  top: 88px;
+  left: 0;
+}
+
+.crane-block {
+  // Matches FALL_DURATION_MS in src/js/crane-game.js. Eases in (slow start,
+  // fast finish) to read as gravity accelerating the block, rather than the
+  // constant speed a `linear` fall would have.
+  transition: top 0.9s cubic-bezier(0.55, 0, 1, 0.45);
+
+  &.is-stacked {
+    transition: none;
+  }
+
+  &.is-falling {
+    opacity: 0.7;
+  }
+}
+
+[data-js='crane-game'] {
+  &.is-hit .crane-field {
+    border-color: #b91c1c;
+    background: #fee2e2;
+  }
+
+  &.is-won .crane-field {
+    border-color: #15803d;
+  }
+}
+
+[data-crane-status] {
+  margin: $spacing-small 0;
+}
+
+[data-crane-alert] {
+  margin: $spacing 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-weight: 700;
+  text-align: center;
+
+  @include below-tablet {
+    margin: $spacing-small 0 0;
+  }
+
+  &.is-lost {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 2px solid #b91c1c;
+  }
+
+  &.is-won {
+    background: #dcfce7;
+    color: #15803d;
+    border: 2px solid #15803d;
+  }
+}
