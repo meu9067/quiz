@@ -1,0 +1,24 @@
+{{!--
+  Full-page intro modal shown before a day's quiz/game starts, for days
+  that set `introText` in config/forms.js's `days` (see
+  config.dayIntroTexts, passed in by server.js as `introText`). Dismissed
+  by the "Commencer" button, which js/day-intro-modal.js hides on click —
+  the quiz/game underneath is already rendered, so closing the modal is
+  all it takes to "start" it.
+
+  Params:
+    introText      the text to show inside the modal
+    todayDateDay   today's day number, e.g. "1"
+    todayDateMonth today's short, capitalized month, e.g. "Déc"
+--}}
+{{#if introText}}
+  <div id="day-intro-modal" class="day-intro-modal" data-js="day-intro-modal">
+    <div class="day-intro-modal__content">
+      <div class="date">{{todayDateDay}} <span>{{todayDateMonth}}</span></div>
+      <p class="day-intro-modal__text">{{{introText}}}</p>
+      <button type="button" class="btn day-intro-modal__close" data-js="day-intro-modal-close">
+        Commencer
+      </button>
+    </div>
+  </div>
+{{/if}}
