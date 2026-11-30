@@ -56,6 +56,13 @@ import { SitePageFade } from './site-page-fade.js';
 // scss/components/_crane-game.scss.
 const FALL_DURATION_MS = 900;
 const SWAY_PERIOD_MS = 1400;
+// Peak tilt the held block swings to, in degrees, as it travels — like a
+// real block hanging off a cable rather than one rigidly glued to the
+// carriage. Derived from the sway's velocity (a cosine, 90° out of phase
+// with the sine driving its position) rather than its position, so the
+// block tilts most as it passes the center — where it's moving fastest —
+// and straightens out near the turnaround points, same as a pendulum.
+const SWING_ANGLE_DEG = 6;
 // Matches .crane-base's height in scss/components/_crane-game.scss, so the
 // first block lands exactly on top of the floor instead of floating above
 // it or sinking into it.
@@ -109,6 +116,7 @@ export function initCraneGame() {
     function sway(time) {
       x = (fieldWidth - blockWidth) / 2 + Math.sin(time / SWAY_PERIOD_MS) * Math.max(0, (fieldWidth - blockWidth) * 0.42);
       carriage.style.left = `${x}px`;
+      held.style.transform = `rotate(${Math.cos(time / SWAY_PERIOD_MS) * SWING_ANGLE_DEG}deg)`;
       animationId = requestAnimationFrame(sway);
     }
 
@@ -201,6 +209,10 @@ export function initCraneGame() {
         }
         stack.appendChild(block);
         block.classList.add('is-stacked');
+        // Lands flat on the stack/floor — it fell at whatever tilt the
+        // crane's swing left it with, and only straightens out now that
+        // it's settled, not while it's still in the air.
+        block.style.transform = 'none';
         placed += 1;
         if (placed === 5) {
           game.classList.add('is-won');

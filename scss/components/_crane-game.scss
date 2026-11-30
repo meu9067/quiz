@@ -44,9 +44,9 @@
   &::before {
     content: '';
     position: absolute;
-    top: 12px;
+    top: 2px;
     left: 50%;
-    height: 64px;
+    height: 84px;
     border-left: 3px solid #475569;
   }
 }
@@ -70,15 +70,22 @@
 .crane-held {
   top: 88px;
   left: 0;
+  // Pivots from where the block hangs off the carriage's cable, so the
+  // swing set in js/crane-game.js (`held.style.transform`) reads as the
+  // block tilting on a cable rather than spinning around its own center.
+  transform-origin: top center;
 }
 .crane-block {
   // Matches FALL_DURATION_MS in src/js/crane-game.js. Eases in (slow start,
   // fast finish) to read as gravity accelerating the block, rather than the
-  // constant speed a `linear` fall would have.
-  transition: top 0.9s cubic-bezier(0.55, 0, 1, 0.45);
+  // constant speed a `linear` fall would have. `transform` gets its own,
+  // much quicker transition so the block keeps whatever tilt the crane's
+  // swing left it with for the whole fall, and only settles flat once it
+  // actually lands (see `.is-stacked`'s `transform: none` set from JS).
+  transition: top 0.9s cubic-bezier(0.55, 0, 1, 0.45), transform 0.2s ease-out;
 
   &.is-stacked {
-    transition: none;
+    transition: transform 0.2s ease-out;
   }
 
   &.is-falling {
@@ -123,4 +130,6 @@
 
 .btn.crane {
   background: #fbbf24;
+  border: 3px solid #b45309;
+
 }
