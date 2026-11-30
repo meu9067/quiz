@@ -1,76 +1,59 @@
-// Twin-dots labyrinth field: a single winding corridor (drawn twice, once
-// mirrored) from the top-left corner to a center goal — see js/labyrinth-game.js,
-// which builds the corridor/joint elements and positions the two dots.
+// Labyrinth field: the real maze artwork (public/images/labyrinth.png) as
+// the field's background, at its own aspect ratio so the on-screen ball
+// lines up with js/labyrinth-game.js's pixel-sampled collision — see that
+// file for the entrance/exit coordinates measured from the artwork.
 @use '../abstracts/variables' as *;
 @use '../mixins/breakpoints' as *;
 
 .labyrinth-field {
   position: relative;
   width: 100%;
-  max-width: 380px;
-  aspect-ratio: 1 / 1;
+  max-width: 480px;
+  // Matches MAZE_IMAGE_WIDTH/HEIGHT in js/labyrinth-game.js (593 x 518) —
+  // keeps the displayed artwork undistorted and its pixels lined up with
+  // that script's collision sampling regardless of the field's own width.
+  aspect-ratio: 593 / 518;
   margin: $spacing auto;
-  overflow: hidden;
   border: 1px dashed $color-gray-border;
   border-radius: $radius-lg;
-  // The field itself reads as "wall" — only the corridor segments below
-  // (lighter) are safe to be in.
-  background: $color-slate-dark;
-  cursor: crosshair;
+  background-color: $color-white;
+  background-image: url('/images/labyrinth.png');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
 
   @include below-tablet {
     margin: $spacing-small auto;
   }
 }
 
-.labyrinth-corridor,
-.labyrinth-corridor-joint {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: 0 50%;
-  background: $color-sky;
-  pointer-events: none;
-}
-
-.labyrinth-corridor-joint {
-  border-radius: 50%;
-}
-
-.labyrinth-corridor--b,
-.labyrinth-corridor-joint.labyrinth-corridor--b {
-  background: #d9f2ff;
-}
-
 .labyrinth-goal {
   position: absolute;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
   border-radius: 50%;
-  background: $color-success-bg-soft;
+  background: rgba(21, 128, 61, 0.15);
   border: 3px dashed $color-success;
   pointer-events: none;
 }
 
-.labyrinth-dot {
+[data-labyrinth-dot] {
   position: absolute;
   width: 18px;
   height: 18px;
   margin: -9px 0 0 -9px;
   border-radius: 50%;
-  pointer-events: none;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
-}
-
-[data-labyrinth-dot-a] {
   background: $color-accent;
-  // The grabbable ball: a larger invisible hit area than its visible 18px
-  // so it's easy to grab on touch, and touch-action: none so dragging it on
-  // a touchscreen moves the ball instead of scrolling the page.
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+  // A larger invisible hit area than the visible 18px ball, so it stays
+  // easy to grab on touch — see background-clip/border below, the same
+  // trick as the image-choice circular badge uses to pad a hit area
+  // without inflating what's actually drawn.
   width: 34px;
   height: 34px;
   margin: -17px 0 0 -17px;
   background-clip: content-box;
   border: 8px solid transparent;
-  pointer-events: auto;
   touch-action: none;
   cursor: grab;
   z-index: 2;
@@ -78,10 +61,15 @@
   [data-js='labyrinth-game'].is-dragging & {
     cursor: grabbing;
   }
-}
 
-[data-labyrinth-dot-b] {
-  background: $color-primary;
+  // Keyboard users can tab to the ball and drive it with the arrow keys
+  // (see the keydown handling in js/labyrinth-game.js) — a visible focus
+  // ring on the visible 18px ball (not the larger invisible hit area) marks
+  // when it's listening.
+  &:focus-visible {
+    outline: 3px solid $color-primary;
+    outline-offset: 2px;
+  }
 }
 
 [data-js='labyrinth-game'] {

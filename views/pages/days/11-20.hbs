@@ -4,17 +4,16 @@
 </section>
 
 <section data-js="labyrinth-game" data-labyrinth-max-attempts="3" data-labyrinth-storage-key="labyrinth-11-20">
-  <h2>Retrouve papi au milieu du labyrinthe !</h2>
-  <p>Attrape la boule rouge (en haut à gauche) et fais-la glisser dans le labyrinthe : la boule verte part du coin opposé et suit le mouvement inversé. Amène les deux au centre sans lâcher sur un mur — tu as droit à trois essais.</p>
+  <h2>Traverse le labyrinthe jusqu'à papi !</h2>
+  <p>Attrape la boule rouge à l'entrée du labyrinthe (flèche de gauche) et fais-la glisser prudemment jusqu'à la sortie (flèche en bas à droite), sans toucher les murs — tu as droit à trois essais. Tu peux lâcher la boule à tout moment, elle restera là où tu l'as posée. Tu peux aussi la déplacer avec les flèches du clavier.</p>
 
   <div class="labyrinth-field" data-labyrinth-field>
     <div class="labyrinth-goal" data-labyrinth-goal></div>
-    <div class="labyrinth-dot" data-labyrinth-dot-a></div>
-    <div class="labyrinth-dot" data-labyrinth-dot-b></div>
+    <div data-labyrinth-dot tabindex="0" role="button" aria-label="Boule du labyrinthe, déplaçable à la souris ou aux flèches du clavier"></div>
   </div>
 
   <p data-labyrinth-status role="status" aria-live="polite"></p>
   <p data-labyrinth-alert role="alert" hidden></p>
 </section>
 
-{{> win-form-wrapper id="labyrinth" heading="Les deux points se sont retrouvés ! 🎉" form=formsByName.dayLabyrinth1120}}
+{{> win-form-wrapper id="labyrinth" heading="Tu as trouvé la sortie ! 🎉" form=formsByName.dayLabyrinth1120}}
