@@ -51,8 +51,8 @@ export const SiteCookie = {
     data.games[key] = value;
     writeAll(data);
   },
-  clearAllExceptName() {
+  clearAll() {
     const data = readAll();
-    writeAll(data.name ? { name: data.name } : {});
+    writeAll( {});
   },
 };

@@ -111,7 +111,7 @@ function multiRadioQuiz({
 	minCorrect,
 	submitLabel = 'Terminer',
 	successMessage = 'Bravo, un sans-faute ! Tu as réussi le quiz.',
-	errorMessage = 'Il te faut un sans-faute sur toutes les questions — retente ta chance.',
+	errorMessage = 'Reviens sur les questions précédentes pour corriger tes réponses. Et retente ta chance pour obtenir la lettre du jour !',
 	lockoutMessage = "Tu as utilisé tes tentatives pour aujourd'hui — reviens un autre jour pour réessayer.",
 	victoryAward,
 }) {
@@ -317,8 +317,8 @@ const games = {
 				type: 'image',
 				options: [
 					{value: 'a', label: 'A', image: '/images/quiz/car1.png'},
-					{value: 'b', label: 'B', image: '/images/quiz/car2.png', correct: true},
-					{value: 'c', label: 'C', image: '/images/quiz/car3.png'},
+					{value: 'b', label: 'B', image: '/images/quiz/car2.png'},
+					{value: 'c', label: 'C', image: '/images/quiz/car3.png', correct: true},
 				],
 			},
 			{
@@ -368,7 +368,7 @@ const games = {
 				],
 			},
 			{
-				question: 'Comment ont-ils voyagé pendant leur voyage de noces ?',
+				question: 'Où étaient Granny et Papi pour leur voyage de noces ?',
 				options: [
 					{value: 'a', label: "En caravane dans le Sud de la France"},
 					{value: 'b', label: "En scooter en Grèce", correct: true},
@@ -377,7 +377,7 @@ const games = {
 				],
 			},
 			{
-				legend: '« Quel était le jeu de cartes préféré de Papifou ? »',
+				legend: 'Quel était le jeu de cartes préféré de Papifou ?',
 				type: 'textQuiz',
 				answer: 'bridge',
 			},

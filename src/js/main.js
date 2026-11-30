@@ -63,7 +63,7 @@ export function initMain() {
   if (clearCookiesLink) {
     clearCookiesLink.addEventListener('click', (event) => {
       event.preventDefault();
-      SiteCookie.clearAllExceptName();
+      SiteCookie.clearAll();
       window.location.reload();
     });
   }

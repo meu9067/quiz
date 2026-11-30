@@ -7,6 +7,9 @@
   padding: $spacing;
   color: $color-gray-text;
   font-size: 0.875rem;
+  position:fixed;
+  bottom: -20px;
+  text-decoration: none;
 
   @include below-tablet {
     padding: $spacing-small;
