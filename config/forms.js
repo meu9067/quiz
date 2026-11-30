@@ -341,7 +341,7 @@ const games = {
 					{value: 'a', label: 'Tornado'},
 					{value: 'b', label: 'Bambin', correct: true},
 					{value: 'c', label: "Galopin"},
-					{value: 'c', label: "Ferrari"},
+					{value: 'd', label: "Ferrari"},
 				],
 			},
 
@@ -357,10 +357,10 @@ const games = {
 			{
 				question: 'Quelles études ton papi rêvait-t-il de faire quand il était jeune ?',
 				options: [
-					{value: 'a', label: 'École des Pompiers de Paris'},
+					{value: 'a', label: 'École de Dessin à Paris'},
 					{value: 'b', label: 'Université de Droit de Casablanca'},
 					{value: 'c', label: 'l\'école buissonnière'},
-					{value: 'd', label: 'École militaire de Saint-Cyr', correct: true},
+					{value: 'd', label: 'École militaire de Saint-Cyr à Saumur', correct: true},
 				],
 			},
 			{
@@ -405,7 +405,7 @@ const days = {
 	day1130: {day: '11-30', award: 'Q', game: 'multipleChoiceQuiz'},
 
 	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz', introText: '<p>Aujourd’hui on va parler d’un saint homme que Papi admirait énormément. </p> <p> Il fait partie de ce que l’on peut appeler les “7 guides spirituels de Papi” et aujourd’hui c’est justement sa fête ! Quand tu auras deviné de qui il s’agit,  demande à tes parents de te raconter ce qu’ils savent de lui et ses points communs avec Papifou.</p>'},
-	day1202: {day: '12-02', award: 'T', game: 'multipleChoiceQuiz', introText: '<p>Aujourd’hui Papifou va te tester un peu.</p><p>Aventurier, collectionneur, têtu professionnel et grand joueur de bridge… Sauras-tu percer tous les secrets du Papifou qui t\'aimait tant ?</p><p>N\'oublie pas de noter les choses que tu ne savais pas dans ton carnet,  un grand quiz final aura lieu à Saint-Jean Pied de Porc avec tous les cousins et les réponses sont peut-être dans ce qui suit !</p>'},
+	day1202: {day: '12-02', award: 'T', game: 'multipleChoiceQuiz', introText: '<p>Aujourd’hui Papifou va te tester un peu.</p><p>Aventurier, collectionneur, têtu professionnel et grand joueur de bridge… Connais-tu aussi bien que tu le crois notre Papifou ?</p><p>N\'oublie pas de noter les choses que tu ne savais pas dans ton carnet,  un grand quiz final aura lieu à Saint-Jean Pied de Porc avec tous les cousins et les réponses sont peut-être dans ce qui suit !</p>'},
 	day1203: {day: '12-03', award: 'M', game: 'memoryClaim', introText:'<p>Maintenant qu’on connaît un peu plus encore le bonhomme, il nous reste à rassembler toutes les petites choses qui nous font penser à lui.</p><p>Sauras-tu retrouver les paires qui vont ensemble ?</p>'},
 	day1204: {day: '12-04', award: 'C', game: 'hangmanClaim', introText:'<p><strong>“LATIFAAAAA !!!!!!!.....”</strong></p><p>Que demandait Papifou à Latifa au moins deux fois par jour sans jamais manquer ?</p>'},
 	day1205: {day: '12-05', award: 'I', game: 'dropClaim', introText:'<p>Papifou se déplaçait rarement sans un sac à dos. Une vieille habitude de montagnard...</p><p>Sauf que dans le sac de Papifou, il n’y avait pas qu’un KWAY pour la pluie et une barre de céréales... Sauras-tu retrouver ce que Papi emportait toujours avec lui quand il voyageait ?</p>'},

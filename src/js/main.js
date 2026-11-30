@@ -34,7 +34,15 @@ export function initMain() {
   // "/" now is the content itself (what used to live on game.hbs) — a
   // visitor without a name cookie yet is sent to home-name.hbs to enter it
   // first, then bounced back here once it's set.
-  const path = window.location.pathname;
+  //
+  // Static hosting (Cloudflare) serves each page as <name>/index.html and
+  // 307-redirects a bare `/home-name` to `/home-name/` — so in production
+  // `window.location.pathname` actually ends in a trailing slash, which
+  // `=== '/home-name'` would never match (this worked locally against the
+  // Express dev server, which serves the exact path with no such
+  // redirect/trailing slash, masking the bug). Stripping a trailing slash
+  // first keeps every path comparison below working the same in both.
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const hasName = Boolean(SiteCookie.get('name'));
 
   if (path === '/' && !hasName) {
