@@ -38,16 +38,19 @@
         {{/each}}
       </fieldset>
     {{else if (eq type "textQuiz")}}
-      <label>
-        {{label}}
-        <input
-          type="text"
-          name="{{name}}"
-          {{#if required}}required{{/if}}
-          data-correct-answer="{{correctAnswer}}"
-          autocomplete="off"
-        />
-      </label>
+      <fieldset>
+        {{#if legend}}<legend>{{legend}}</legend>{{/if}}
+        <label>
+          {{label}}
+          <input
+            type="text"
+            name="{{name}}"
+            {{#if required}}required{{/if}}
+            data-correct-answer="{{correctAnswer}}"
+            autocomplete="off"
+          />
+        </label>
+      </fieldset>
     {{else if (eq type "image")}}
       <fieldset class="image-choice">
         <legend>{{label}}</legend>

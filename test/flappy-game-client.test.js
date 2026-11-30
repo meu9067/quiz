@@ -78,13 +78,13 @@ test('clicking the start button is required before the field reacts to a flap, t
   // throw. The loop's actual physics aren't under test here (see the note
   // at the top of this file).
   const status = dom.window.document.querySelector('[data-flappy-status]');
-  assert.match(status.textContent, /Commencer/);
+  assert.match(status.textContent, /vies.*essais/);
 
   const startButton = dom.window.document.querySelector('[data-flappy-start]');
   startButton.click();
 
   assert.equal(startButton.hidden, true);
-  assert.doesNotMatch(status.textContent, /Commencer/);
+  assert.match(status.textContent, /Survole les montagnes/);
 
   const field = dom.window.document.querySelector('[data-flappy-field]');
   assert.ok(field.classList.contains('is-playing'));

@@ -145,7 +145,6 @@ export function initHangmanGame() {
 
     function onWin() {
       over = true;
-      setStatus('Tu as gagné ! 🎉');
       disableKeyboard();
 
       SiteGameUI.revealWinForm('hangman');

@@ -4,15 +4,15 @@
 .charles {
 
   h2 {
-    color:#4a631b;
-    font-size: 1.2rem;
+    color:$color-olive;
+    font-size: $font-size-md;
 
   }
 
   h3 {
     font-family: $font-family-2;
-    color:#ef4444;
-    font-size: 1rem;
+    color:$color-warning;
+    font-size: $font-size-sm;
   }
   .images {
     display: grid;

@@ -5,7 +5,7 @@
 .site-footer {
   text-align: center;
   padding: $spacing;
-  color: #6b7280;
+  color: $color-gray-text;
   font-size: 0.875rem;
 
   @include below-tablet {
@@ -14,5 +14,5 @@
 }
 
 .site-footer__clear-cookies {
-  color: #d1d5db;
+  color: $color-gray-border;
 }

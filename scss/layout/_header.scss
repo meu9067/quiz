@@ -8,7 +8,7 @@
   justify-content: space-between;
   padding: $spacing ($spacing * 1.5);
   background: transparent;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid $color-gray-border;
 
   @include below-tablet {
     padding: $spacing-small ($spacing-small * 1.5);
@@ -16,7 +16,7 @@
 
   &__brand a {
     font-weight: 700;
-    font-size: 1.25rem;
+    font-size: $font-size-label;
     color: $color-primary;
     text-decoration: none;
   }

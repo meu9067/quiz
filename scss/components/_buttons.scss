@@ -1,21 +1,30 @@
 // Generic call-to-action button.
 @use 'sass:color';
 @use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
 
 .btn {
   display: inline-block;
   padding: 0.6rem 1.2rem;
   background: $color-primary;
-  color: #fff;
+  color: $color-white;
   border: none;
-  border-radius: 12px;
+  border-radius: $radius-lg;
   cursor: pointer;
-  font-size: 2rem;
+  font-size: $font-size-xl;
   font-family: $font-family-2;
   text-decoration: none;
   margin: 0 auto;
 
+  @include below-mobile {
+    font-size: $font-size-compact;
+  }
+
   
+  &[data-quiz-prev] {
+    background: $color-gray-text;
+    transform: scale(0.9);
+  }
 
   &[disabled] {
     cursor: not-allowed;

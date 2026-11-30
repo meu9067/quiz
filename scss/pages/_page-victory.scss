@@ -4,7 +4,7 @@
 .page--victory .victory{
   display: grid;
   grid-template-columns: 0.8fr 1fr 0.8fr;
-  background: #00bf63;
+  background: $color-primary;
   padding: $spacing;
 
   @include below-tablet {
@@ -36,16 +36,25 @@
     }
   }
 
+  .decoration-right {
+    display: flex;
+    flex-direction: column;
+    @include below-mobile {
+      flex-direction: column-reverse;
+    }
+  }
+
   .award {
     font-size: 9rem;
-    color: #c1ff72;
-    font-family: $font-family-2;
+    color: $color-lime;
+    font-family: $font-family-3;
+    font-weight: 800;
     text-transform: uppercase;
     margin: auto;
 
   }
   h2 {
     margin-bottom: 1rem;
-    color: #fff;
+    color: $color-white;
   }
 }

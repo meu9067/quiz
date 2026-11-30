@@ -151,6 +151,7 @@ export function initForms() {
         'success'
       );
       form.reset();
+      form.querySelectorAll('fieldset.is-wrong').forEach((fieldset) => fieldset.classList.remove('is-wrong'));
 
       // Let page-specific code react to a successful submit (e.g. redirect,
       // send analytics) without having to duplicate validation logic.
@@ -211,23 +212,37 @@ export function initForms() {
     for (const name of groupNames) {
       total += 1;
       const checked = form.querySelector(`[name="${name}"]:checked`);
-      if (checked && checked.dataset.correct === 'true') {
-        correct += 1;
-      }
+      const isCorrect = Boolean(checked && checked.dataset.correct === 'true');
+      if (isCorrect) correct += 1;
+      markQuestion(form, name, isCorrect);
     }
 
     for (const field of form.querySelectorAll('[data-correct-answer]')) {
       total += 1;
       const expected = (field.dataset.correctAnswer || '').trim().toLowerCase();
       const actual = (field.value || '').trim().toLowerCase();
-      if (actual === expected) {
-        correct += 1;
-      }
+      const isCorrect = actual === expected;
+      if (isCorrect) correct += 1;
+      markQuestion(form, field.name, isCorrect);
     }
 
     // Without a `minCorrect` threshold, a quiz keeps its default all-or-
     // nothing behaviour: every question must be right to win.
     return minCorrect ? correct >= minCorrect : correct === total;
+  }
+
+  // Outlines a question's fieldset in red once it's been marked wrong (see
+  // `.is-wrong` in scss/components/_forms.scss), so a multi-question quiz
+  // (e.g. multipleChoiceQuiz, which allows some wrong answers via
+  // `data-quiz-min-correct`) shows exactly which ones to go back and fix
+  // instead of just a generic error message. Re-marked on every submit, so
+  // fixing an answer and resubmitting clears its highlight again.
+  function markQuestion(form, name, isCorrect) {
+    const field = form.elements.namedItem(name);
+    const input = field && field.length !== undefined ? field[0] : field;
+    const fieldset = input?.closest('fieldset');
+    if (!fieldset) return;
+    fieldset.classList.toggle('is-wrong', !isCorrect);
   }
 
   function saveCookieField(form) {

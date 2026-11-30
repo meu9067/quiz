@@ -17,11 +17,11 @@
 .hangman-key {
   min-width: 2.25rem;
   padding: 0.4rem;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  background: #fff;
+  border: 1px solid $color-gray-border;
+  border-radius: $radius-sm;
+  background: $color-white;
   cursor: pointer;
-  font-size: 1.5rem;
+  font-size: $font-size-md;
   font-weight: 600;
 
   &:hover:not(:disabled) {
@@ -35,13 +35,13 @@
   }
 
   &.is-correct {
-    border-color: #15803d;
-    color: #15803d;
+    border-color: $color-success;
+    color: $color-success;
   }
 
   &.is-wrong {
-    border-color: #b91c1c;
-    color: #b91c1c;
+    border-color: $color-danger;
+    color: $color-danger;
   }
 }
 
@@ -49,9 +49,21 @@
   font-size: 4.75rem;
   font-weight: 700;
   letter-spacing: 0.25rem;
-  margin: 5rem 0 2rem;
+  margin: 8rem 0 2rem;
+  max-width: 100%;
+  text-align: center;
+  word-break: break-all;
+  overflow-wrap: break-word;
+
+  @include below-tablet {
+    font-size: 3.9rem;
+    letter-spacing: 0.15rem;
+  }
+
   @include below-mobile {
     margin: 0rem 0;
+    font-size: $font-size-2xl;
+    letter-spacing: 0.1rem;
   }
 }
 
@@ -90,7 +102,7 @@
   left: 50%;
   width: 32px;
   height: 32px;
-  background: #fff;
+  background: $color-white;
   clip-path: polygon(
     50% 0%,
     63% 37%,
@@ -129,7 +141,7 @@
 
   @include below-mobile {
     flex-direction: column;
-    align-items: center;
+    align-items: self-start;
   }
 }
 
@@ -146,4 +158,7 @@
   margin-bottom: -100px;
   font-family: $font-family-1;
   left: 150px;
+  @include below-mobile {
+    display: none;
+  }
 }

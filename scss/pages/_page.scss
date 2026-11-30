@@ -6,11 +6,14 @@ main.page {
   max-width: 1260px;
   margin: 50px auto;
   padding: $spacing;
-  background: #fff;
+  background: $color-white;
   width: 80vw;
-  border-radius: 10px;
-  box-shadow: 10px 10px 30px rgba(0, 0, 0, 0.4);
+  border-radius: $radius-card;
+  box-shadow: $shadow-card;
 
+  img {
+    max-width: 100%;
+  }
 
   @include below-tablet {
     padding: $spacing-small;
@@ -18,17 +21,18 @@ main.page {
 
   &.page--home, &.page--bienvenue, &.page--regles {
     h1 {
-      color: #e60012;
+      color: $color-accent;
       font-size: 2.2rem;
     }
   }
+
   &.page--home-name, &.page--game {
     background: none;
     border: none;
     box-shadow: none;
 
     h1 {
-      color: #e60012;
+      color: $color-accent;
       font-size: 3.2rem;
 
     }
@@ -41,11 +45,10 @@ main.page {
 }
 
 
-
 h1 {
   text-align: center;
   font-family: $font-family-2 !important;
-  color: #000;
+  color: $color-black;
   margin-bottom: $spacing;
 }
 
@@ -64,47 +67,49 @@ h1 {
 
 }
 
-h1,h2,h3,h4,h5,h6 {
+h1, h2, h3, h4, h5, h6 {
   font-family: $font-family-1;
   text-align: center;
 }
 
 h1 {
-  font-size: 1.2rem;
+  font-size: $font-size-body;
 }
+
 h2 {
-  color: #4a631b;
+  color: $color-olive;
 }
 
 .green {
-color: #4a631b;
+  color: $color-olive;
 }
 
 p, li {
-  font-size: 1.2rem;
+  font-size: $font-size-body;
 }
+
 .red {
-color: #de5651;
+  color: $color-coral;
 
 }
 
 .date {
   width: 160px;
-  background: #fff;
+  background: $color-white;
   padding: 0 0 10px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 10px 10px 30px rgba(0, 0, 0, 0.4);
-  border-radius: 10px;
-  border-top: 20px solid red;
+  box-shadow: $shadow-card;
+  border-radius: $radius-card;
+  border-top: 20px solid $color-accent;
   margin: 0 auto;
   font-size: 5rem;
   font-family: $font-family-2;
 
   span {
-    font-size: 2rem;
+    font-size: $font-size-xl;
     font-family: $font-family-1;
     margin-top: -1rem;
   }

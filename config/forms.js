@@ -134,6 +134,10 @@ function multiRadioQuiz({
 			required: false,
 			options: question.options,
 			legend: question.legend,
+			// For a `type: 'textQuiz'` question — matched case-insensitively
+			// (and trimmed) against whatever's typed, same as the standalone
+			// textQuiz() builder above (see js/forms.js's hasCorrectAnswers()).
+			correctAnswer: question.answer,
 		})),
 	};
 }
@@ -373,9 +377,9 @@ const games = {
 				],
 			},
 			{
-				question: '« C’est vrai que Papifou s’énervait un peu des fois, mais il ne faisait jamais rien sans… »',
-				legend: 'Complète cette phrase ',
-				type: 'text',
+				legend: '« Quel était le jeu de cartes préféré de Papifou ? »',
+				type: 'textQuiz',
+				answer: 'bridge',
 			},
 
 		],

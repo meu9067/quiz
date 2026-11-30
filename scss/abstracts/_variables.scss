@@ -1,12 +1,93 @@
 // Design tokens shared across every partial.
+//
+// Colors below are grouped by purpose, not by exact hex value — several
+// near-identical shades found scattered across components (e.g. three
+// slightly different "wrong answer" reds, two slightly different light-red
+// backgrounds) have been folded into one shared token each, so a palette
+// tweak only ever needs to happen in one place.
 $color-primary: #00bf63;
 $color-text: #1f2937;
 $color-bg: #f9fafb;
+
+// Brand accent — the bright red used for page/section headings.
+$color-accent: #e60012;
+
+// Secondary brand tones — a muted olive green and a soft coral red, used
+// for body text/headings (e.g. `.green`/`.red` utility classes, the
+// charles/memory games) that aren't quite "success"/"danger" states.
+$color-olive: #4a631b;
+$color-coral: #de5651;
+
+// Semantic state colors — success (correct/won) and danger (wrong/lost),
+// each with a soft background tint for flashes/badges. Several near-
+// duplicate reds (#b91c1c, #de2d2d) and light-red backgrounds (#fee2e2,
+// #fecaca) used for the same "this is wrong" meaning now share these two
+// tokens; likewise the "this is right" greens (#15803d, #dcfce7, #bbf7d0).
+$color-success: #15803d;
+$color-success-bg: #dcfce7;
+$color-success-bg-soft: #eaffea;
+$color-danger: #b91c1c;
+$color-danger-bg: #fee2e2;
+
+// A bolder, more saturated red used for full-bleed "you lost" page
+// backgrounds (defeat page, charles/memory game miss states) — distinct
+// from $color-danger, which is for borders/text on an otherwise light page.
+$color-warning: #ef4444;
+
+// Lime accent used for text on top of $color-warning's red backgrounds.
+$color-lime: #c1ff72;
+
+// Amber accents (crane game blocks, the image-choice circular badge).
+$color-amber: #fbbf24;
+$color-amber-dark: #b45309;
+
+// Slate tones (crane game's carriage/base) — kept as two distinct shades
+// on purpose: they're adjacent parts of the same illustration and rely on
+// the contrast between them, unlike the near-duplicates above.
+$color-slate-dark: #475569;
+$color-slate: #64748b;
+
+// Sky-gradient background shared verbatim by the crane and flappy game
+// fields.
+$color-sky: #bfe9ff;
+
+// Neutrals.
+$color-white: #fff;
+$color-black: #000;
+$color-gray-100: #eee;
+$color-gray-border: #d1d5db;
+$color-gray-border-light: #9ca3af;
+$color-gray-text: #6b7280;
+
 $font-stack: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 $font-family-1: 'Playpen', $font-stack;
 $font-family-2: 'Waffle', $font-stack;
+$font-family-3: 'OpenSans', $font-stack;
+
+// Font sizes that recur, verbatim, across several unrelated components —
+// extracted so they can be changed in one place rather than N near-copies.
+// Sizes used only once (e.g. a page's one giant display number) are left
+// as local literals since there's nothing to keep in sync.
+$font-size-body: 1.2rem;
+$font-size-sm: 1rem;
+$font-size-label: 1.25rem;
+$font-size-compact: 1.3rem;
+$font-size-md: 1.5rem;
+$font-size-lg: 1.75rem;
+$font-size-xl: 2rem;
+$font-size-2xl: 3rem;
+
 $spacing: 2rem;
 $spacing-small: 1rem;
+
+// Border radii that recur across buttons, cards and form fields.
+$radius-sm: 4px;
+$radius-md: 8px;
+$radius-lg: 12px;
+$radius-card: 10px;
+
+// Drop shadow shared by the main page card and the `.date` badge.
+$shadow-card: 10px 10px 30px rgba(0, 0, 0, 0.4);
 
 // Breakpoints
 $breakpoint-mobile: 768px;

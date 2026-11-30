@@ -25,7 +25,7 @@ form {
     gap: 0.25rem;
     font-weight: 600;
     font-family: $font-family-1;
-    font-size: 1.25rem;
+    font-size: $font-size-label;
     width: 100%;
     max-width: 500px;
   }
@@ -34,9 +34,12 @@ form {
   textarea,
   select {
     padding: 1rem;
-    border: 2px solid #000;
-    border-radius: 12px;
+    border: 2px solid $color-black;
+    border-radius: $radius-lg;
     font: inherit;
+    @include below-mobile {
+      width: 100%;
+    }
   }
 
   .checkbox-label {
@@ -65,8 +68,18 @@ form {
     legend {
       font-weight: 600;
       padding: 0;
-      font-size: 1.5rem;
-      margin: 0 0 0.25rem;
+      font-size: $font-size-md;
+      margin: 0 0 1rem;
+    }
+
+    // Set by js/forms.js once a quiz is submitted (via `data-quiz-submit`)
+    // and this question's answer was wrong — e.g. multipleChoiceQuiz,
+    // which allows some wrong answers via `data-quiz-min-correct`, so a
+    // generic error message alone doesn't say which ones to fix.
+    &.is-wrong {
+      border: 3px solid $color-danger;
+      border-radius: $radius-md;
+      padding: 0.75rem;
     }
   }
 
@@ -96,6 +109,13 @@ form {
     transition: transform 0.4s ease;
   }
 
+  .quiz-question {
+   width: 80%;
+    margin: 0 auto;
+    @include below-tablet {
+      width: 100%;
+    }
+  }
   .quiz-page {
     display: flex;
     flex-direction: column;
@@ -123,7 +143,7 @@ form {
     align-items: center;
     font-weight: 400;
     gap: 0.75rem;
-    font-size: 1.5rem;
+    font-size: $font-size-compact;
     cursor: pointer;
 
     // A bigger, custom-drawn circle instead of the tiny native radio dot:
@@ -135,7 +155,7 @@ form {
       width: 1rem;
       height: 1rem;
       margin: 0;
-      border: 2px solid #9ca3af;
+      border: 2px solid $color-gray-border-light;
       border-radius: 50%;
       position: relative;
       cursor: pointer;
@@ -163,11 +183,15 @@ form {
 
   .image-choice {
     padding-right: 10px;
+
     &__options {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
       gap: 1rem;
       justify-content: center;
+      @include below-mobile {
+        grid-template-columns: 1fr 1fr;
+      }
     }
 
     input[type='radio'] {
@@ -175,11 +199,11 @@ form {
     }
 
     &__label {
-      background: #b87f00;
+      background: $color-amber-dark;
       width: 50px;
       height: 50px;
       border-radius: 50%;
-      color: #fff;
+      color: $color-white;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -205,6 +229,7 @@ form {
         border-color: $color-primary;
         box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
       }
+
       input:checked + .image-choice__img + .image-choice__label {
         background: $color-primary;
       }
@@ -213,9 +238,9 @@ form {
     &__img {
       width: 100%;
       object-fit: contain;
-      border: 3px solid #d1d5db;
-      border-radius: 8px;
-      background: #fff;
+      border: 3px solid $color-gray-border;
+      border-radius: $radius-md;
+      background: $color-white;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
   }
@@ -227,10 +252,10 @@ form {
   flex-basis: 100%;
 
   &.form-status--success {
-    color: #15803d;
+    color: $color-success;
   }
 
   &.form-status--error {
-    color: #b91c1c;
+    color: $color-danger;
   }
 }

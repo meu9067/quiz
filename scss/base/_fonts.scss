@@ -14,6 +14,19 @@
 }
 
 @font-face {
+  font-family: 'OpenSans';
+  src: url('/fonts/OpenSans.ttf') format('opentype');
+  // OpenSans.ttf is a variable font with a `wght` axis — declaring a
+  // weight range (instead of a single 400) tells the browser it can pick
+  // any weight from this one file, so bold text (<strong>, font-weight:
+  // 700, etc.) renders with the font's own bold instead of a synthetic
+  // (faux) one or falling back to the next font in $font-stack.
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'Waffle';
   src: url('/fonts/Waffle-Soft.otf') format('opentype');
   font-weight: 400;

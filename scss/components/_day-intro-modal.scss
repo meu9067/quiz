@@ -22,9 +22,9 @@
     width: 80vw;
     min-height: 80vh;
     padding: $spacing;
-    background: #e4ffea;
+    background: $color-success-bg-soft;
     color: $color-text;
-    border-radius: 12px;
+    border-radius: $radius-lg;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -57,7 +57,7 @@
 
   &__text {
     margin-bottom: $spacing-small;
-    font-size: 1.5rem;
+    font-size: $font-size-md;
     padding-left: 300px;
 
   }
