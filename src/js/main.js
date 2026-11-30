@@ -24,6 +24,13 @@ export function initMain() {
       : "On ne connaît pas encore ton prénom — renseigne-le sur la page d'accueil pour un message personnalisé.";
   }
 
+  const homeNameGreeting = document.getElementById('home-name-greeting');
+
+  if (homeNameGreeting) {
+    const name = SiteCookie.get('name');
+    homeNameGreeting.textContent = name ? `${name} ` : '';
+  }
+
   // "/" now is the content itself (what used to live on game.hbs) — a
   // visitor without a name cookie yet is sent to home-name.hbs to enter it
   // first, then bounced back here once it's set.
@@ -62,7 +69,7 @@ export function initMain() {
         // once they submit it, send them on to regles.hbs rather than
         // flashing the greeting on this page first.
         if (path === '/home-name') {
-          window.location.replace('/regles');
+          window.location.replace('/bienvenue');
           return;
         }
 

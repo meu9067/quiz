@@ -16,7 +16,7 @@ main.page {
     padding: $spacing-small;
   }
 
-  &.page--home {
+  &.page--home, &.page--bienvenue, &.page--regles {
     h1 {
       color: #e60012
     }
@@ -60,16 +60,20 @@ h1 {
   font-weight: 600;
 }
 
-h1,h2,h3,h4,h5,h6, p {
+h1,h2,h3,h4,h5,h6 {
   font-family: $font-family-1;
   text-align: center;
+}
+
+h2 {
+  color: #4a631b;
 }
 
 .green {
 color: #4a631b;
 }
 
-p {
+p, li {
   font-size: 1.2rem;
 }
 .red {
