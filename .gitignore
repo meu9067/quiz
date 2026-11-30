@@ -3,6 +3,9 @@ public/css/main.css
 public/css/main.css.map
 public/js/bundle.js
 public/js/bundle.js.map
+public/js/bundle-*.js
+public/js/bundle-*.js.map
+public/js/.vite/
 .DS_Store
 dist/
 .wrangler/

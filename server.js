@@ -90,6 +90,37 @@ app.engine(
 app.set('view engine', 'hbs');
 app.set('views', VIEWS_DIR);
 
+// --- JS bundle src, read from Vite's manifest (see vite.config.js) ---
+// Reads fresh on every call rather than caching the path once, so a local
+// `npm run watch` session always picks up the latest hash without needing
+// a server restart, and so the very first request after `npm run build:js`
+// (before server.js is required by scripts/build-static.js) still works.
+const BUNDLE_MANIFEST_PATH = path.join(__dirname, 'public', 'js', '.vite', 'manifest.json');
+
+function getBundleSrc() {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(BUNDLE_MANIFEST_PATH, 'utf8'));
+    const entry = manifest['src/js/main-entry.js'];
+    if (entry?.file) return `/js/${entry.file}`;
+  } catch (error) {
+    // No manifest yet (e.g. before the first `npm run build:js`) — fall
+    // back to the pre-hashing filename so the site still renders instead
+    // of a crash, even though that exact file won't exist until built.
+  }
+  return '/js/bundle.js';
+}
+
+// `res.locals` is merged into every view's render context automatically
+// (see Express's res.render docs), so every page gets `bundleSrc` — see
+// views/layouts/main.hbs's <script> tag — without each of the res.render(...)
+// calls below needing to pass it explicitly. Computed per-request (not
+// read once at startup) so a local `npm run watch` session always serves
+// whatever Vite's latest rebuild produced, without needing a server restart.
+app.use((req, res, next) => {
+  res.locals.bundleSrc = getBundleSrc();
+  next();
+});
+
 // --- Static assets ---
 app.use(express.static(path.join(__dirname, 'public')));
 

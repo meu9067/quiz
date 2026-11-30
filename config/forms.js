@@ -264,7 +264,7 @@ const games = {
 	// on the page (see views/pages/days/12-01.hbs). Accepts any case.
 	charlesQuiz: (page, victoryAward) => textQuiz({
 		page,
-		question: 'Qui est ce saint que Papi admirait tant ?',
+		question: 'Demande à un parent d\'écrire la réponse pour toi pour être sûr de ne pas te tromper !',
 		answer: 'charles de foucauld',
 		successMessage: 'Correct ! Tu as deviné.',
 		victoryAward,
