@@ -1,9 +1,31 @@
 <section>
-    <h1><strong>Jour {{date}}</strong></h1>
-    <p id="day-greeting"></p>
+    <h1 id="day-greeting"></h1>
 </section>
 
-<section>
-    <h2>Réclame la lettre du jour ! 🎁</h2>
-    {{> form formsByName.day1203}}
+<section data-js="memory-game" class="memory-game">
+    <div class="section-left">
+        <h2>MEMORY FAMILY</h2>
+        <p>Que demandait Papifou à Latifa au moins deux fois par jour
+            sans jamais manquer ?</p>
+        <p data-memory-status></p>
+    </div>
+
+    <div class="section-right">
+        <div class="memory-grid" data-memory-grid></div>
+
+        <div data-memory-images hidden>
+            <img src="/images/memory/memory1.png">
+            <img src="/images/memory/memory2.png">
+            <img src="/images/memory/memory3.png">
+            <img src="/images/memory/memory4.png">
+            <img src="/images/memory/memory5.png">
+            <img src="/images/memory/memory6.png">
+            <img src="/images/memory/memory7.png">
+            <img src="/images/memory/memory8.png">
+        </div>
+    </div>
+
 </section>
+
+{{> win-form-wrapper id="memory" heading="Tu as trouvé toutes les paires ! 🎉" form=formsByName.day1203 }}
+

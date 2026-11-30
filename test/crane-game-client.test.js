@@ -84,13 +84,13 @@ test('five aligned blocks win and reveal the claim form without recording a loss
   assert.equal(SiteCookie.getGame('crane-test'), null);
 });
 
-test('a missed block consumes an attempt, then a final miss persists the loss', async () => {
+test('a missed block only loses that block — the stack is kept, then a final miss persists the loss', async () => {
   const dom = new JSDOM(`<!doctype html><body data-test-date-override="2026-11-13">${craneMarkup({ storageKey: 'crane-miss' })}</body>`, { url: 'http://localhost/' });
   dom.window.setTimeout = (callback) => { callback(); return 1; };
   await loadCrane(dom);
 
   const button = dom.window.document.querySelector('[data-crane-drop]');
-  button.click(); // a later miss still loses the entire tower
+  button.click(); // placed, stays on the stack even through later misses
   assert.equal(dom.window.document.querySelectorAll('[data-crane-stack] [data-crane-block]').length, 1);
   dom.window.__craneFrame(900); // the held block has drifted far from the stack
   button.click();
@@ -101,8 +101,8 @@ test('a missed block consumes an attempt, then a final miss persists the loss', 
   const { SiteCookie } = await import('../src/js/site-cookie.js');
   assert.equal(SiteCookie.getGame('crane-miss'), null);
 
-  button.click(); // begin the last attempt
-  assert.equal(dom.window.document.querySelectorAll('[data-crane-stack] [data-crane-block]').length, 0);
+  button.click(); // begin the next attempt — the previously placed block stays
+  assert.equal(dom.window.document.querySelectorAll('[data-crane-stack] [data-crane-block]').length, 1);
   // Regression: the crane's carried-block preview was left hidden from the
   // miss that triggered this retry, so the whole second attempt played with
   // no block visibly held — looking like the blocks had disappeared.

@@ -11,8 +11,11 @@
   {{#if redirectToVictory}}data-victory-redirect="true"{{/if}}
   {{#if victoryValueField}}data-victory-value-field="{{victoryValueField}}"{{/if}}
   {{#if victoryAward}}data-victory-award="{{victoryAward}}"{{/if}}
+  {{#if quizPageSize}}data-quiz-page-size="{{quizPageSize}}"{{/if}}
+  {{#if quizMinCorrect}}data-quiz-min-correct="{{quizMinCorrect}}"{{/if}}
 >
   {{#each fields}}
+    {{#if ../quizPageSize}}<div class="quiz-question">{{/if}}
     {{#if (eq type "checkbox")}}
       <label class="checkbox-label">
         <input type="checkbox" name="{{name}}" {{#if required}}required{{/if}} />
@@ -65,6 +68,7 @@
         </div>
       </fieldset>
     {{else}}
+      {{#if legend}}<fieldset><legend>{{legend}}</legend>{{/if}}
       <label>
         {{label}}
         {{#if (eq type "textarea")}}
@@ -89,8 +93,16 @@
           />
         {{/if}}
       </label>
+      {{#if legend}}</fieldset>{{/if}}
     {{/if}}
+    {{#if ../quizPageSize}}</div>{{/if}}
   {{/each}}
-  <button type="submit" class="btn">{{submitLabel}}</button>
+  {{#if quizPageSize}}
+    <div class="quiz-pagination" data-quiz-pagination>
+      <button type="button" class="btn" data-quiz-prev>Précédent</button>
+      <button type="button" class="btn" data-quiz-next>Suivant</button>
+    </div>
+  {{/if}}
+  <button type="submit" class="btn" data-quiz-submit>{{#if button}}{{button}}{{else}}{{submitLabel}}{{/if}}</button>
   <p data-form-status></p>
 </form>

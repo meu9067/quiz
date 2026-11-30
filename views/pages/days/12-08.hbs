@@ -1,9 +1,23 @@
 <section>
-    <h1><strong>Jour {{date}}</strong></h1>
-    <p id="day-greeting"></p>
+    <h1 id="day-greeting"></h1>
 </section>
 
-<section>
-    <h2>Réclame la lettre du jour ! 🎁</h2>
-    {{> form formsByName.day1208}}
+<section data-js="crane-game" data-crane-max-attempts="6" data-crane-storage-key="crane-11-13">
+        <p>Construis une terrasse comme Papifou en empilant 5 blocs l'un au-dessus de l'autre.
+        Attends que la terrasse soit alignée avec la plateforme en bas puis clique sur le bouton pour la lâcher</p>
+
+    <div class="crane-field" data-crane-field>
+        <div class="crane-base" aria-hidden="true"></div>
+        <div class="crane-stack" data-crane-stack aria-hidden="true"></div>
+        <div class="crane-carriage" data-crane-carriage aria-hidden="true">
+            <div class="crane-held" data-crane-held></div>
+        </div>
+    </div>
+<div class="center">
+    <button type="button" class="btn crane" data-crane-drop>Lâcher le bloc</button>
+</div>
+    <p data-crane-status role="status" aria-live="polite"></p>
+    <p data-crane-alert role="alert" hidden></p>
 </section>
+
+{{> win-form-wrapper id="crane"  form=formsByName.day1208}}

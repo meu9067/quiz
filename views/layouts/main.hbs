@@ -8,6 +8,7 @@
 </head>
 <body data-test-date-override="{{testDateOverride}}">
   {{> header}}
+  {{> day-intro-modal introText=introText todayDateDay=todayDateDay todayDateMonth=todayDateMonth}}
 
   <main class="page page--{{pageName}}">
     {{{body}}}

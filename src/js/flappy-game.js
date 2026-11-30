@@ -190,7 +190,7 @@ export function initFlappyGame() {
     let lastTime = null;
 
     setStatus(
-      `Clique sur « Commencer » pour jouer. Survole les montagnes et atteins le drapeau. ${maxLosses} vies, ${maxAttempts} essais.`
+      `${maxLosses} vies, ${maxAttempts} essais.`
     );
 
     if (startButton) {

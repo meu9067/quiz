@@ -1,9 +1,31 @@
 <section>
-    <h1><strong>Jour {{date}}</strong></h1>
-    <p id="day-greeting"></p>
+    <h1 id="day-greeting"></h1>
 </section>
 
-<section>
-    <h2>Réclame la lettre du jour ! 🎁</h2>
-    {{> form formsByName.day1207}}
+<section
+        data-js="flappy-game"
+        data-flappy-max-losses="10"
+        data-flappy-max-attempts="6"
+        data-flappy-goal-distance="2000"
+        data-flappy-storage-key="flappy-11-12"
+>
+    <h2> TOUJOURS PLUS HAUT</h2>
+    <p data-flappy-status></p>
+
+<p>Attention, une fois que tu auras cliqué sur COMMENCER, ne lâche pas notre cher Hamilton
+    et fais-le dépasser tous les obstacles pour arriver à la victoire !</p>
+    <div class="flappy-field" data-flappy-field>
+        <button type="button" class="btn" data-flappy-start>Commencer</button>
+        <div class="flappy-bird" data-flappy-bird style="left: 80px;"><img src="/images/flappy/ham.png" style="width: 80px; height: 80px;"></div>
+        <div class="flappy-goal" data-flappy-goal></div>
+    </div>
+
+    <div data-flappy-mountain-images hidden>
+        <img src="/images/flappy/flappy-1.png" width="390" height="538" alt="">
+        <img src="/images/flappy/flappy-2.png" width="369" height="492" alt="">
+    </div>
+
 </section>
+
+{{> win-form-wrapper id="flappy" heading="Tu as atteint le drapeau ! 🎉" form=formsByName.day1207}}
+

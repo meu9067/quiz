@@ -33,6 +33,29 @@ function formatDateSlug(date) {
   return `${month}-${day}`;
 }
 
+// Day number and short, capitalized month for a date, e.g. { day: '1',
+// month: 'Déc' } — used wherever today's date is shown to a visitor rather
+// than used as a routing slug (see todayDateSlug above, which stays in the
+// MM-DD form routes need).
+function formatDateParts(date) {
+  const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric' }).format(date);
+  const month = new Intl.DateTimeFormat('fr-FR', { month: 'short' })
+    .format(date)
+    .replace('.', '');
+  return { day, month: month.charAt(0).toUpperCase() + month.slice(1) };
+}
+
+// Turns a day page's own "MM-DD" slug back into a Date, so a day's page
+// can show its own date (e.g. in the intro modal) rather than the real
+// current date — the two only differ when visiting via ?date=true, which
+// bypasses the "only on its actual date" check below. The year doesn't
+// matter here since nothing compares across years, so the current one is
+// used as a stand-in.
+function dateFromSlug(dateSlug) {
+  const [month, day] = dateSlug.split('-').map(Number);
+  return new Date(getCurrentDate().getFullYear(), month - 1, day);
+}
+
 // --- Build a lookup of forms per page from config/forms.js ---
 // e.g. { contact: { contact: {...} }, home: { newsletter: {...} } }
 // `dayLabels` (date slug -> readable label) is a sibling export, not a form
@@ -88,6 +111,7 @@ const pageNames = getPageNames();
 // capitalizing the filename for any page added without an entry here.
 const PAGE_TITLES = {
   home: 'Accueil',
+  'home-name': 'Accueil',
   about: 'À propos',
   contact: 'Contact',
   booking: 'Réservation',
@@ -147,6 +171,8 @@ pageNames.forEach((name) => {
   const routePath = name === 'home' ? '/' : `/${name}`;
 
   app.get(routePath, (req, res) => {
+    const todayDateParts = formatDateParts(getCurrentDate());
+
     res.render(`pages/${name}`, {
       title: pageTitle(name),
       pageName: name,
@@ -158,8 +184,13 @@ pageNames.forEach((name) => {
         // a scratch/test page) — keeps the listing from crashing on those.
         label: formsConfig.dayLabels[slug] || 'Page libre',
       })), // all day pages that exist on disk, so this list stays in sync automatically
-      formsByName: formsByPage[name] || {},
+      // home-name is the "no name yet" variant of home — it reuses the
+      // same nameForm rather than needing its own entry in
+      // config/forms.js.
+      formsByName: formsByPage[name === 'home-name' ? 'home' : name] || {},
       todayDateSlug: formatDateSlug(getCurrentDate()),
+      todayDateDay: todayDateParts.day,
+      todayDateMonth: todayDateParts.month,
       testDateOverride: TEST_DATE_OVERRIDE || '',
       // The victory page reads these to greet the player by the value and
       // award their game passed along when it redirected here — see
@@ -182,6 +213,8 @@ pageNames.forEach((name) => {
 // include the up-to-date list of days.)
 dayPageNames.forEach((dateSlug) => {
   app.get(`/day/${dateSlug}`, (req, res) => {
+    const todayDateParts = formatDateParts(dateFromSlug(dateSlug));
+
     // A day's real content is only shown on its actual date (per
     // getCurrentDate()/TEST_DATE_OVERRIDE) — visiting another day's page
     // directly (e.g. a future day whose file already exists in the repo, or
@@ -204,6 +237,12 @@ dayPageNames.forEach((dateSlug) => {
       date: dateSlug,
       formsByName: formsByPage[dateSlug] || {},
       testDateOverride: TEST_DATE_OVERRIDE || '',
+      todayDateDay: todayDateParts.day,
+      todayDateMonth: todayDateParts.month,
+      // Full-page intro modal shown before the day's quiz/game, only for
+      // days that set `introText` in config/forms.js's `days` — see
+      // views/partials/day-intro-modal.hbs.
+      introText: formsConfig.dayIntroTexts[dateSlug] || '',
     });
   });
 });

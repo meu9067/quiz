@@ -1,0 +1,18 @@
+@use '../abstracts/variables' as *;
+
+.center {
+  text-align: center;
+}
+
+.margin-top {
+  margin-top: $spacing;
+}
+.margin-bottom {
+  margin-bottom: $spacing;
+}
+.margin-left {
+  margin-left: $spacing;
+}
+.margin-right {
+  margin-right: $spacing;
+}

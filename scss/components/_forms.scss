@@ -1,5 +1,6 @@
-// Shared form styling: fields, checkboxes/radios, and the image-choice
-// picker used by quizzes.
+// Shared form styling: fields, checkboxes/radios, pagination, and the
+// image-choice picker used by quizzes.
+@use 'sass:color';
 @use '../abstracts/variables' as *;
 @use '../mixins/breakpoints' as *;
 
@@ -7,9 +8,15 @@ form {
   display: flex;
   flex-direction: column;
   gap: $spacing;
+  align-items: center;
+  margin-top: $spacing;
 
   @include below-tablet {
     gap: $spacing-small;
+  }
+
+  .btn {
+    margin: 0;
   }
 
   label {
@@ -18,14 +25,17 @@ form {
     gap: 0.25rem;
     font-weight: 600;
     font-family: $font-family-1;
+    font-size: 1.25rem;
+    width: 100%;
+    max-width: 500px;
   }
 
   input,
   textarea,
   select {
-    padding: 0.5rem;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
+    padding: 1rem;
+    border: 2px solid #000;
+    border-radius: 12px;
     font: inherit;
   }
 
@@ -47,12 +57,64 @@ form {
     flex-direction: column;
     gap: 0.5rem;
     flex-basis: 100%;
+    margin-top: 3rem;
+    @include below-tablet {
+      margin-top: 1rem;
+    }
 
     legend {
       font-weight: 600;
       padding: 0;
-      font-size: 2rem;
-      margin: 0 auto 0.25rem;
+      font-size: 1.5rem;
+      margin: 0 0 0.25rem;
+    }
+  }
+
+  // Viewport/track pair built by js/quiz-pagination.js: each `.quiz-page`
+  // holds one page's worth of fieldsets, laid out side by side inside
+  // `.quiz-pages__track`, which is wider than its `.quiz-pages` viewport
+  // (overflow hidden) by exactly the number of pages. Sliding between
+  // pages is just a `transform: translateX(...)` transition on the track —
+  // see the inline `transform`/`width` set from JS.
+  //
+  // `width: 100%` is required here: `form` is a column flex container with
+  // `align-items: center`, so without an explicit width `.quiz-pages`
+  // would only shrink-to-fit its content instead of filling the card. That
+  // in turn leaves `.quiz-pages__track`'s JS-set percentage width (relative
+  // to an indefinite container) undefined, so the browser falls back to
+  // sizing the track by its own content instead — letting every page's
+  // fieldset sit side by side at full width and spill past the card on
+  // mobile instead of being clipped to one page at a time.
+  .quiz-pages {
+    flex-basis: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .quiz-pages__track {
+    display: flex;
+    transition: transform 0.4s ease;
+  }
+
+  .quiz-page {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing;
+    flex-shrink: 0;
+    @include below-tablet {
+      gap: $spacing-small;
+    }
+  }
+
+  // Précédent/Suivant buttons for a paginated quiz (see data-quiz-page-size
+  // in views/partials/form.hbs and js/quiz-pagination.js).
+  .quiz-pagination {
+    display: flex;
+    gap: 1rem;
+    flex-basis: 100%;
+    justify-content: center;
+    @include below-mobile {
+      flex-direction: column;
     }
   }
 
@@ -60,25 +122,55 @@ form {
     flex-direction: row;
     align-items: center;
     font-weight: 400;
-    gap: 0.5rem;
+    gap: 0.75rem;
+    font-size: 1.5rem;
+    cursor: pointer;
 
+    // A bigger, custom-drawn circle instead of the tiny native radio dot:
+    // the ring is just the input's own border, and the filled center is
+    // drawn with `::after` once `:checked`, so no extra markup is needed.
     input[type='radio'] {
-      width: auto;
+      appearance: none;
+      flex-shrink: 0;
+      width: 1rem;
+      height: 1rem;
+      margin: 0;
+      border: 2px solid #9ca3af;
+      border-radius: 50%;
+      position: relative;
+      cursor: pointer;
+      padding: 0.8rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+      &:hover {
+        border-color: color.adjust($color-primary, $lightness: 15%);
+      }
+
+      &:checked {
+        border-color: $color-primary;
+        box-shadow: 0 0 0 3px rgba(0, 191, 99, 0.2);
+      }
+
+      &:checked::after {
+        content: '';
+        position: absolute;
+        inset: 4px;
+        border-radius: 50%;
+        background: $color-primary;
+      }
     }
   }
 
   .image-choice {
-
-
+    padding-right: 10px;
     &__options {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
       gap: 1rem;
       justify-content: center;
     }
 
-
-    input[type="radio"] {
+    input[type='radio'] {
       visibility: hidden;
     }
 
@@ -91,7 +183,12 @@ form {
       display: flex;
       justify-content: center;
       align-items: center;
+
+      img {
+        width: 100%;
+      }
     }
+
     &__option {
       display: flex;
       flex-direction: column;
@@ -114,9 +211,8 @@ form {
     }
 
     &__img {
-      width: 296px;
-      height: 296px;
-      object-fit: cover;
+      width: 100%;
+      object-fit: contain;
       border: 3px solid #d1d5db;
       border-radius: 8px;
       background: #fff;

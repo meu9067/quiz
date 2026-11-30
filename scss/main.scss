@@ -14,6 +14,7 @@
 @use 'layout/site-frame';
 @use 'layout/header';
 @use 'layout/footer';
+@use 'layout/helpers';
 
 @use 'components/buttons';
 @use 'components/forms';
@@ -23,7 +24,7 @@
 @use 'components/flappy-game';
 @use 'components/crane-game';
 @use 'components/charles-game';
-@use 'components/form';
+@use 'components/day-intro-modal';
 
 @use 'pages/page';
 @use 'pages/page-defeat';

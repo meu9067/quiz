@@ -5,8 +5,9 @@
 // (60%) of its width of the previous block's position (or the centered base
 // for the first block) — i.e. it just needs to meaningfully overlap, not be
 // dead-center.
-// A miss drops the block out of the field and loses the entire attempt;
-// place five blocks without missing to win.
+// A miss only loses that one block — the blocks already stacked stay put;
+// place five blocks total, across as many misses as `data-crane-max-attempts`
+// allows, to win.
 //
 // The drop itself animates over FALL_DURATION_MS (see scss/components/_crane-game.scss
 // for the matching CSS transition) — the style change that starts it is
@@ -30,8 +31,9 @@
 // See scss/components/_crane-game.scss for the field, crane and block sizes.
 //
 // Optional attributes on the container:
-//   data-crane-max-attempts  full towers the player can try before a final
-//                            loss (default 2; a miss resets the whole tower)
+//   data-crane-max-attempts  misses the player can make before a final loss
+//                            (default 2; blocks already stacked are kept
+//                            across a miss)
 //   data-crane-storage-key   remembers a final loss across refreshes (defaults
 //                            to `crane-<path>`, derived from the URL, like
 //                            the other day games). Uses the shared SiteCookie
@@ -112,14 +114,11 @@ export function initCraneGame() {
 
     carriage.style.left = `${x}px`;
     animationId = requestAnimationFrame(sway);
-    if (status) status.textContent = 'Aligne le bloc et lâche-le pour construire une pile de 5 blocs.';
+    if (status) status.textContent = 'Tu as droit à 5 tentatives.';
 
     button.addEventListener('click', () => {
       if (waitingForRetry) {
         waitingForRetry = false;
-        placed = 0;
-        stack.replaceChildren();
-        field.querySelectorAll('[data-crane-block]').forEach((block) => block.remove());
         game.classList.remove('is-hit');
         if (alert) alert.hidden = true;
         // The drop that triggered this retry hid the crane's carried-block
@@ -131,7 +130,7 @@ export function initCraneGame() {
         button.textContent = 'Lâcher le bloc';
         x = (fieldWidth - blockWidth) / 2;
         carriage.style.left = `${x}px`;
-        if (status) status.textContent = `Nouvel essai (${attempt} / ${maxAttempts}) : aligne le bloc !`;
+        if (status) status.textContent = `Nouvel essai (${attempt} / ${maxAttempts}) : aligne le bloc ${placed + 1} !`;
         animationId = requestAnimationFrame(sway);
         return;
       }

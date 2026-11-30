@@ -9,7 +9,10 @@
 // textarea, select (needs `options: [{ value, label }]`), checkbox, radio
 // (needs `options: [{ value, label, correct }]`), image (like radio, but each
 // option also needs an `image` URL and renders as a picture to click instead
-// of text — see views/partials/form.hbs).
+// of text — see views/partials/form.hbs). Any of these plain field types
+// (i.e. not radio/image/textQuiz, which already have their own `<fieldset>`/
+// `<legend>`) can also set `legend` to wrap the field in a `<fieldset>` with
+// that legend, on top of its usual `label`.
 // Field validation (required, minlength, pattern, min, max, etc.) maps
 // straight to native HTML5 attributes, which js/forms.js relies on to
 // validate.
@@ -75,6 +78,65 @@ function quiz(fieldType) {
 
 const radioQuiz = quiz('radio');
 const imageQuiz = quiz('image');
+
+// Several radio or image-choice questions on one <form>, paged `pageSize`
+// at a time (see data-quiz-page-size, handled client-side by
+// js/quiz-pagination.js, purely to show/hide fieldsets — no page reload).
+// Each question defaults to a `radio` question (plain text options) but can
+// set `type: 'image'` instead for an image-choice question (each option
+// then needs an `image` URL — see the `image` field type in
+// views/partials/form.hbs, the same one `imageQuiz()` above uses). Scoring,
+// the one-wrong-try lockout and the victory redirect are all the same
+// generic form engine `radioQuiz`/`imageQuiz` use (js/forms.js):
+// `hasCorrectAnswers()` there already requires *every* `data-correct` group
+// on the form to match regardless of field type, so a miss or a skip on
+// any one of the questions counts as a single wrong try — a perfect score
+// is required to win. Fields are left `required: false`: unanswered
+// questions are already caught by `hasCorrectAnswers()`, and marking them
+// required would otherwise block submitting the last page over groups
+// left behind on an earlier, hidden page.
+// `minCorrect` lets a quiz be won without a perfect score — e.g. 6 right
+// answers out of more questions — by setting `data-quiz-min-correct` (see
+// js/forms.js). Left unset, the quiz keeps the default all-or-nothing
+// behaviour. A question can also use `type: 'text'` for a free-text field
+// with no right answer at all (no `data-correct`/`data-correct-answer` is
+// rendered for it — see views/partials/form.hbs) — anything typed there
+// counts, it just never costs a point.
+function multiRadioQuiz({
+	page,
+	questions,
+	pageSize = 3,
+	storageKey,
+	maxAttempts = 2,
+	minCorrect,
+	submitLabel = 'Terminer',
+	successMessage = 'Bravo, un sans-faute ! Tu as réussi le quiz.',
+	errorMessage = 'Il te faut un sans-faute sur toutes les questions — retente ta chance.',
+	lockoutMessage = "Tu as utilisé tes tentatives pour aujourd'hui — reviens un autre jour pour réessayer.",
+	victoryAward,
+}) {
+	return {
+		page,
+		submitLabel,
+		successMessage,
+		errorMessage,
+		maxAttempts,
+		lockoutMessage,
+		quizStorageKey: storageKey || `quiz-${page}`,
+		redirectToVictory: true,
+		victoryAward,
+		quizPageSize: pageSize,
+		quizMinCorrect: minCorrect,
+		fields: questions.map((question, index) => ({
+			name: `q${index + 1}`,
+			label: question.question,
+			type: question.type || 'radio',
+			required: false,
+			options: question.options,
+			legend: question.legend,
+		})),
+	};
+}
 
 // Free-text quiz — the player types the answer instead of picking an
 // option. Matched case-insensitively (and trimmed) against `answer` — see
@@ -233,6 +295,91 @@ const games = {
 	craneClaim: (page, victoryAward) => claimForm(page, victoryAward, {
 		successMessage: 'Bien empilé — ta victoire a été enregistrée !',
 	}),
+
+	// Multiple-choice quiz, shown 3 at a time (see multiRadioQuiz() above and
+	// js/quiz-pagination.js) — only 6 of the questions need to be right to
+	// win. Mixes plain radio questions with one image-choice question
+	// (reusing the same car photos as `imageQuiz` above) and ends on a
+	// free-text question where anything typed counts, to show all the
+	// question types are supported.
+	multpleChoiseQuiz: (page, victoryAward) => multiRadioQuiz({
+		page,
+		victoryAward,
+		minCorrect: 6,
+		pageSize: 2,
+		questions: [
+			{
+				question: 'Quelle était la voiture de beau gosse de Patrick Bonte quand il était jeune ?',
+				type: 'image',
+				options: [
+					{value: 'a', label: 'A', image: '/images/quiz/car1.png'},
+					{value: 'b', label: 'B', image: '/images/quiz/car2.png', correct: true},
+					{value: 'c', label: 'C', image: '/images/quiz/car3.png'},
+				],
+			},
+			{
+				question: 'Où Papifou est-il né ?',
+				options: [
+					{value: 'a', label: 'À Marrakech'},
+					{value: 'b', label: 'À Lille, dans le Nord de la France', correct: true},
+					{value: 'c', label: 'À Paris sous le ciel gris'},
+					{value: 'd', label: 'Dans une station de ski'},
+				],
+			},
+			{
+				question: 'Combien papi avait-il de frères ?',
+				options: [
+					{value: 'a', label: '2'},
+					{value: 'b', label: '3'},
+					{value: 'c', label: '4', correct: true},
+					{value: 'd', label: 'Une équipe entière de foot !'},
+				],
+			},
+			{
+				question: 'Mais Patrick avait aussi un autre moyen de transport plutôt original… Comment s\'appelait son cheval ?',
+				options: [
+					{value: 'a', label: 'Tornado'},
+					{value: 'b', label: 'Bambin', correct: true},
+					{value: 'c', label: "Galopin"},
+					{value: 'c', label: "Ferrari"},
+				],
+			},
+
+			{
+				question: 'Que faisait Patrick pendant sa jeunesse pour rencontrer des filles ?',
+				options: [
+					{value: 'a', label: 'Il allait aux rallyes danser', correct: true},
+					{value: 'b', label: 'Il organisait des concours de tricot'},
+					{value: 'c', label: 'Il faisait des parties de Scrabble'},
+					{value: 'd', label: 'Il se cachait derrière les rideaux'},
+				],
+			},
+			{
+				question: 'Quelles études ton papi rêvait-t-il de faire quand il était jeune ?',
+				options: [
+					{value: 'a', label: 'École des Pompiers de Paris'},
+					{value: 'b', label: 'Université de Droit de Casablanca'},
+					{value: 'c', label: 'l\'école buissonnière'},
+					{value: 'd', label: 'École militaire de Saint-Cyr', correct: true},
+				],
+			},
+			{
+				question: 'Comment ont-ils voyagé pendant leur voyage de noces ?',
+				options: [
+					{value: 'a', label: "En caravane dans le Sud de la France"},
+					{value: 'b', label: "En scooter en Grèce", correct: true},
+					{value: 'c', label: "En avion en Patagonie"},
+					{value: 'd', label: "En Mercedes rouge jusqu'en Italie"},
+				],
+			},
+			{
+				question: '« C’est vrai que Papifou s’énervait un peu des fois, mais il ne faisait jamais rien sans… »',
+				legend: 'Complète cette phrase ',
+				type: 'text',
+			},
+
+		],
+	}),
 };
 
 // Every day's form, across both months, in one place. Each entry is keyed
@@ -247,23 +394,24 @@ const games = {
 // wording by editing `games`, never here.
 const days = {
 	dayQuiz1106: {day: '11-06', award: 'C', game: 'imageQuiz'},
-	dayQuiz1107: {day: '11-07', award: 'A', game: 'additionQuiz'},
+	dayQuiz1107: {day: '11-07', award: 'A', game: 'additionQuiz', introText: 'Lorem ipsum anak diret'},
 	dayQuiz1108: {day: '11-08', award: 'B', game: 'marsQuiz'},
 	dayMemory1109: {day: '11-09', award: 'D', game: 'memoryClaim'},
-	dayHangman1110: {day: '11-10', award: 'E', game: 'hangmanClaim'},
+	dayHangman1110: {day: '11-10', award: 'E', },
 	dayDrop1111: {day: '11-11', award: 'D', game: 'dropClaim'},
-	dayFlappy1112: {day: '11-12', award: 'F', game: 'flappyClaim'},
+	dayFlappy1112: {day: '11-12', award: 'F'},
 	dayFlappy1119: {day: '11-19', award: 'F', game: 'flappyClaim'},
 	dayFlappy1113: {day: '11-13', award: 'G', game: 'craneClaim'},
+	day1130: {day: '11-30', award: 'Q', game: 'multpleChoiseQuiz'},
 
-	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz'},
-	day1202: {day: '12-02', award: 'T'},
-	day1203: {day: '12-03', award: 'M', game: 'imageQuiz'},
-	day1204: {day: '12-04', award: 'C'},
-	day1205: {day: '12-05', award: 'I'},
+	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz', introText: '<p>Aujourd’hui on va parler d’un saint homme que Papi admirait énormément. </p> <p> Il fait partie de ce que l’on peut appeler les “7 guides spirituels de Papi” et aujourd’hui c’est justement sa fête ! Quand tu auras deviné de qui il s’agit,  demande à tes parents de te raconter ce qu’ils savent de lui et ses points communs avec Papifou.</p>'},
+	day1202: {day: '12-02', award: 'T', game: 'multpleChoiseQuiz', introText: '<p>Aujourd’hui Papifou va te tester un peu.</p><p>Aventurier, collectionneur, têtu professionnel et grand joueur de bridge… Sauras-tu percer tous les secrets du Papifou qui t\'aimait tant ?</p><p>N\'oublie pas de noter les choses que tu ne savais pas dans ton carnet,  un grand quiz final aura lieu à Saint-Jean Pied de Porc avec tous les cousins et les réponses sont peut-être dans ce qui suit !</p>'},
+	day1203: {day: '12-03', award: 'M', game: 'memoryClaim', introText:'<p>Maintenant qu’on connaît un peu plus encore le bonhomme, il nous reste à rassembler toutes les petites choses qui nous font penser à lui.</p><p>Sauras-tu retrouver les paires qui vont ensemble ?</p>'},
+	day1204: {day: '12-04', award: 'C', game: 'hangmanClaim', introText:'<p><strong>“LATIFAAAAA !!!!!!!.....”</strong></p><p>Que demandait Papifou à Latifa au moins deux fois par jour sans jamais manquer ?</p>'},
+	day1205: {day: '12-05', award: 'I', game: 'dropClaim', introText:'<p>Papifou se déplaçait rarement sans un sac à dos. Une vieille habitude de montagnard...</p><p>Sauf que dans le sac de Papifou, il n’y avait pas qu’un KWAY pour la pluie et une barre de céréales... Sauras-tu retrouver ce que Papi emportait toujours avec lui quand il voyageait ?</p>'},
 	day1206: {day: '12-06', award: 'F', game: 'planetQuiz'},
-	day1207: {day: '12-07', award: 'A'},
-	day1208: {day: '12-08', award: 'A'},
+	day1207: {day: '12-07', award: 'A', game: 'flappyClaim'},
+	day1208: {day: '12-08', award: 'A', game: 'craneClaim'},
 	day1209: {day: '12-09', award: 'S'},
 	day1210: {day: '12-10', award: 'L'},
 	day1211: {day: '12-11', award: 'U'},
@@ -292,6 +440,7 @@ const GAME_LABELS = {
 	dropClaim: 'Jeu du tri (Drop)',
 	flappyClaim: 'Jeu Flappy',
 	craneClaim: 'Jeu de la grue',
+	multpleChoiseQuiz: 'Quiz à choix multiples',
 };
 
 // Label for a day with no `game` entry — just the plain claim form (see
@@ -303,6 +452,17 @@ const NO_GAME_LABEL = 'Formulaire (réclame la lettre)';
 // above so it's never out of sync with what a day's page actually uses.
 const dayLabels = Object.fromEntries(
 	Object.values(days).map(({day, game}) => [day, (game && GAME_LABELS[game]) || NO_GAME_LABEL])
+);
+
+// date slug -> intro modal text, for days that set `introText` in `days`
+// above. Shown in a full-page modal when that day's page loads, dismissed
+// by a "Commencer" button that reveals the quiz/game underneath — see
+// views/partials/day-intro-modal.hbs and js/day-intro-modal.js. Days
+// without an `introText` simply get no modal (see the `.filter` below).
+const dayIntroTexts = Object.fromEntries(
+	Object.values(days)
+		.filter(({introText}) => introText)
+		.map(({day, introText}) => [day, introText])
 );
 
 module.exports = {
@@ -354,4 +514,7 @@ module.exports = {
 	// "Tous les jours" listing page (views/pages/days.hbs) to show what's on
 	// each day next to its auto-generated name.
 	dayLabels,
+
+	// date slug -> intro modal text (only for days that set `introText`).
+	dayIntroTexts,
 };

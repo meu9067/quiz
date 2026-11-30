@@ -71,7 +71,6 @@
   top: 88px;
   left: 0;
 }
-
 .crane-block {
   // Matches FALL_DURATION_MS in src/js/crane-game.js. Eases in (slow start,
   // fast finish) to read as gravity accelerating the block, rather than the
@@ -114,14 +113,14 @@
   }
 
   &.is-lost {
-    background: #fee2e2;
     color: #b91c1c;
-    border: 2px solid #b91c1c;
   }
 
   &.is-won {
-    background: #dcfce7;
     color: #15803d;
-    border: 2px solid #15803d;
   }
+}
+
+.btn.crane {
+  background: #fbbf24;
 }

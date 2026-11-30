@@ -24,6 +24,22 @@ export function initMain() {
       : "On ne connaît pas encore ton prénom — renseigne-le sur la page d'accueil pour un message personnalisé.";
   }
 
+  // "/" now is the content itself (what used to live on game.hbs) — a
+  // visitor without a name cookie yet is sent to home-name.hbs to enter it
+  // first, then bounced back here once it's set.
+  const path = window.location.pathname;
+  const hasName = Boolean(SiteCookie.get('name'));
+
+  if (path === '/' && !hasName) {
+    window.location.replace('/home-name');
+    return;
+  }
+
+  if (path === '/home-name' && hasName) {
+    window.location.replace('/');
+    return;
+  }
+
   const nameGreeting = document.getElementById('name-greeting');
   const nameFormWrapper = document.getElementById('name-form-wrapper');
 
@@ -42,6 +58,14 @@ export function initMain() {
 
     nameFormWrapper.addEventListener('form:success', (event) => {
       if (event.detail.form.id === 'nameForm-form') {
+        // home-name is only ever shown to visitors without a name yet —
+        // once they submit it, send them on to regles.hbs rather than
+        // flashing the greeting on this page first.
+        if (path === '/home-name') {
+          window.location.replace('/regles');
+          return;
+        }
+
         showNameState();
       }
     });

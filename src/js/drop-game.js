@@ -101,7 +101,7 @@ export function initDropGame() {
       return;
     }
 
-    setStatus(`Fais glisser les ${totalValid} bons objets dans la boîte. ${maxMistakes} erreurs autorisées.`);
+    setStatus(`Fais glisser les ${totalValid} bons objets dans le sac. ${maxMistakes} erreurs autorisées.`);
 
     function onPointerDown(event) {
       const obj = event.currentTarget;
@@ -191,7 +191,7 @@ export function initDropGame() {
       obj.classList.add('is-wrong', 'is-returning');
       obj.style.left = obj.dataset.homeLeft;
       obj.style.top = obj.dataset.homeTop;
-      setStatus(`Ce n'est pas le bon — il repart à sa place. ${Math.max(maxMistakes - mistakes, 0)} erreurs restantes.`);
+      setStatus(`PAS DE BOL !. ${Math.max(maxMistakes - mistakes, 0)} erreurs restantes.`);
       setTimeout(() => obj.classList.remove('is-wrong', 'is-returning'), 400);
 
       target.classList.add('is-wrong-flash');
@@ -204,7 +204,7 @@ export function initDropGame() {
 
     function onWin() {
       over = true;
-      setStatus('Tu as trouvé tous les bons objets ! 🎉');
+      setStatus('Bravo, le sac de papi est bien rangé !');
       lockObjects();
 
       SiteGameUI.revealWinForm('drop');

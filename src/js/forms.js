@@ -26,6 +26,13 @@
 // handler treats anything that doesn't match, case-insensitively and
 // trimmed, as a validation failure.
 //
+// A multi-question quiz normally needs every question right to win, but can
+// instead accept a minimum number of correct answers by setting
+// `data-quiz-min-correct="<n>"` on the <form> (driven by the `minCorrect`
+// config option — see config/forms.js). Any field left without
+// `data-correct`/`data-correct-answer` (e.g. a free-text question where any
+// answer counts) is simply never checked, so it can't cost a point.
+//
 // A form can also persist a field's value as a top-level field in the
 // shared site cookie on success by setting `data-save-cookie-field="<fieldName>"`
 // on the <form> (driven by the `saveToCookie` config option — see
@@ -192,26 +199,35 @@ export function initForms() {
   }
 
   function hasCorrectAnswers(form) {
+    const minCorrect = parseInt(form.dataset.quizMinCorrect, 10) || null;
+
     const groupNames = new Set(
       [...form.querySelectorAll('[data-correct]')].map((el) => el.name)
     );
 
+    let total = 0;
+    let correct = 0;
+
     for (const name of groupNames) {
+      total += 1;
       const checked = form.querySelector(`[name="${name}"]:checked`);
-      if (!checked || checked.dataset.correct !== 'true') {
-        return false;
+      if (checked && checked.dataset.correct === 'true') {
+        correct += 1;
       }
     }
 
     for (const field of form.querySelectorAll('[data-correct-answer]')) {
+      total += 1;
       const expected = (field.dataset.correctAnswer || '').trim().toLowerCase();
       const actual = (field.value || '').trim().toLowerCase();
-      if (actual !== expected) {
-        return false;
+      if (actual === expected) {
+        correct += 1;
       }
     }
 
-    return true;
+    // Without a `minCorrect` threshold, a quiz keeps its default all-or-
+    // nothing behaviour: every question must be right to win.
+    return minCorrect ? correct >= minCorrect : correct === total;
   }
 
   function saveCookieField(form) {
