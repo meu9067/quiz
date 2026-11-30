@@ -300,6 +300,10 @@ const games = {
 		successMessage: 'Bien empilé — ta victoire a été enregistrée !',
 	}),
 
+	labyrinthClaim: (page, victoryAward) => claimForm(page, victoryAward, {
+		successMessage: 'Bien navigué — ta victoire a été enregistrée !',
+	}),
+
 	// Multiple-choice quiz, shown 3 at a time (see multiRadioQuiz() above and
 	// js/quiz-pagination.js) — only 6 of the questions need to be right to
 	// win. Mixes plain radio questions with one image-choice question
@@ -406,12 +410,13 @@ const days = {
 	dayFlappy1112: {day: '11-12', award: 'F'},
 	dayFlappy1119: {day: '11-19', award: 'F', game: 'flappyClaim'},
 	dayFlappy1113: {day: '11-13', award: 'G', game: 'craneClaim'},
+	dayLabyrinth1120: {day: '11-20', award: 'H', game: 'labyrinthClaim'},
 	day1130: {day: '11-30', award: 'Q', game: 'multipleChoiceQuiz'},
 
 	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz', introText: '<p>Aujourd’hui on va parler d’un saint homme que Papi admirait énormément. </p> <p> Il fait partie de ce que l’on peut appeler les “7 guides spirituels de Papi” et aujourd’hui c’est justement sa fête ! Quand tu auras deviné de qui il s’agit,  demande à tes parents de te raconter ce qu’ils savent de lui et ses points communs avec Papifou.</p>'},
 	day1202: {day: '12-02', award: 'T', game: 'multipleChoiceQuiz', introText: '<p>Aujourd’hui Papifou va te tester un peu.</p><p>Aventurier, collectionneur, têtu professionnel et grand joueur de bridge… Connais-tu aussi bien que tu le crois notre Papifou ?</p><p>N\'oublie pas de noter les choses que tu ne savais pas dans ton carnet,  un grand quiz final aura lieu à Saint-Jean Pied de Porc avec tous les cousins et les réponses sont peut-être dans ce qui suit !</p>'},
 	day1203: {day: '12-03', award: 'M', game: 'memoryClaim', introText:'<p>Maintenant qu’on connaît un peu plus encore le bonhomme, il nous reste à rassembler toutes les petites choses qui nous font penser à lui.</p><p>Sauras-tu retrouver les paires qui vont ensemble ?</p>'},
-	day1204: {day: '12-04', award: 'C', game: 'hangmanClaim', introText:'<p><strong>“LATIFAAAAA !!!!!!!.....”</strong></p><p>Que demandait Papifou à Latifa au moins deux fois par jour sans jamais manquer ?</p>'},
+	day1204: {day: '12-04', award: 'C', game: 'hangmanClaim', introText:'<h1 style="font-size:2rem">“LATIFAAAAA !!!!!!!.....”</h1>'},
 	day1205: {day: '12-05', award: 'I', game: 'dropClaim', introText:'<p>Papifou se déplaçait rarement sans un sac à dos. Une vieille habitude de montagnard...</p><p>Sauf que dans le sac de Papifou, il n’y avait pas qu’un KWAY pour la pluie et une barre de céréales... Sauras-tu retrouver ce que Papi emportait toujours avec lui quand il voyageait ?</p>'},
 	day1206: {day: '12-06', award: 'F', game: 'planetQuiz'},
 	day1207: {day: '12-07', award: 'A', game: 'flappyClaim'},
@@ -444,6 +449,7 @@ const GAME_LABELS = {
 	dropClaim: 'Jeu du tri (Drop)',
 	flappyClaim: 'Jeu Flappy',
 	craneClaim: 'Jeu de la grue',
+	labyrinthClaim: 'Jeu du labyrinthe',
 	multipleChoiceQuiz: 'Quiz à choix multiples',
 };
 

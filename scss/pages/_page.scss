@@ -10,6 +10,7 @@ main.page {
   width: 80vw;
   border-radius: $radius-card;
   box-shadow: $shadow-card;
+  z-index: 10;
 
   img {
     max-width: 100%;
@@ -64,7 +65,11 @@ h1 {
 [data-drop-status],
 [data-flappy-status] {
   font-weight: 600;
+}
 
+[data-hangman-status] {
+  color: $color-danger;
+  font-size: 1.4rem;
 }
 
 h1, h2, h3, h4, h5, h6 {

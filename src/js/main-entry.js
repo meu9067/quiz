@@ -10,6 +10,7 @@ import './hangman-game.js';
 import './drop-game.js';
 import './flappy-game.js';
 import './crane-game.js';
+import './labyrinth-game.js';
 import './site-victory.js';
 import './site-day-unavailable.js';
 import './main.js';
