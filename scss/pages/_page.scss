@@ -67,6 +67,9 @@ h1 {
   font-weight: 600;
 }
 
+[data-drop-status] {
+  text-align: center;
+}
 [data-hangman-status] {
   color: $color-danger;
   font-size: 1.4rem;

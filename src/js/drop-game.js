@@ -101,7 +101,9 @@ export function initDropGame() {
       return;
     }
 
-    setStatus(`Fais glisser les ${totalValid} bons objets dans le sac. ${maxMistakes} erreurs autorisées.`);
+    setStatus(`Fais glisser les bons objets dans le sac de papi. Tu as droit à ${maxMistakes} erreurs seulement !
+`);
+
 
     function onPointerDown(event) {
       const obj = event.currentTarget;
