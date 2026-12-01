@@ -15,6 +15,18 @@ export function initMain() {
     todayLink.href = `/day/${SiteDate.todaySlug()}`;
   }
 
+  // The homepage's date display is server-rendered (see home.hbs), which on
+  // the live static deploy bakes in whatever date it was at build time on
+  // the build machine's clock (UTC). Overwriting it here with the visitor's
+  // own local date keeps it correct regardless of build time or the
+  // visitor's timezone.
+  const homeTodayDate = document.getElementById('home-today-date');
+
+  if (homeTodayDate) {
+    const { day, month } = SiteDate.todayDateParts();
+    homeTodayDate.innerHTML = `${day} <span>${month}</span>`;
+  }
+
   const dayGreeting = document.getElementById('day-greeting');
 
   if (dayGreeting) {
