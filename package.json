@@ -13,7 +13,7 @@
     "build:images": "node scripts/optimize-images.js",
     "build:day-screenshots": "node scripts/screenshot-days.js",
     "screenshot:days": "SCREENSHOT_BASE_URL=http://localhost:3000 node scripts/screenshot-days.js",
-    "build": "npm run scss:build && npm run build:js && npm run build:day-screenshots && npm run build:static && npm run build:images",
+    "build": "npm run scss:build && npm run build:js && npm run build:static && npm run build:images",
     "watch": "concurrently -k -n server,scss,js \"npm run dev\" \"npm run scss\" \"npm run build:js -- --watch\"",
     "deploy": "npm run build && wrangler deploy",
     "test": "node --test"
