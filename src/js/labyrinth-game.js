@@ -18,8 +18,9 @@
 // stays wherever it was dropped, ready to be grabbed again from there (handy
 // to pause partway, or to back out of a wrong turn one grab at a time rather
 // than losing all progress). Only dragging it into a wall counts as a miss:
-// the ball stays right where it touched (it is not sent back to the
-// entrance), a brief shake plays (see triggerHitEffect()), and one of
+// the ball never actually moves onto the wall itself (it simply stops at
+// its last safe position, not sent all the way back to the entrance), a
+// brief shake plays (see triggerHitEffect()), and one of
 // `data-labyrinth-max-attempts` misses is spent — once they're all used, the
 // game is a final loss (same shared-miss-budget shape as
 // data-crane-max-attempts).
@@ -49,6 +50,12 @@
 //   data-labyrinth-cols/rows      maze grid size in cells (default 14 x 10)
 //   data-labyrinth-cell-size      maze cell size in px (default 36 —
 //                                 comfortably wider than the ball)
+//   data-labyrinth-shape          "rectangle" (default) or "triangle" — a
+//                                 triangle carves a pyramid out of the same
+//                                 grid (apex centered on the top row,
+//                                 widening to a full-width base), with the
+//                                 entrance/exit on the base's two bottom
+//                                 corners. See js/labyrinth-maze-generator.js.
 //   data-labyrinth-walls-weight   wall stroke thickness in px (default 4) —
 //                                 thicker walls narrow the usable corridor
 //                                 (cell-size minus this), so raising it a
@@ -59,7 +66,17 @@
 //                                 (see data-labyrinth-storage-key below),
 //                                 so a given day always generates the same
 //                                 maze for every player, but a different
-//                                 one than any other day
+//                                 one than any other day. Set it to the
+//                                 literal value "random" instead for a
+//                                 different maze on every page load/reload
+//                                 — generated client-side (new Math.random()
+//                                 call each time this script runs), not
+//                                 baked in at render/build time, so it
+//                                 still varies per reload even once the
+//                                 site is built to static HTML (see
+//                                 scripts/build-static.js) for deployment,
+//                                 where a value computed server-side would
+//                                 otherwise get frozen into the page forever.
 //   data-labyrinth-goal-radius    how close to the goal point counts as
 //                                 reaching the exit (default 30% of cell
 //                                 size — kept tight on purpose, see
@@ -107,7 +124,7 @@ const WALL_LUMINANCE = 180;
 // everything else here — intentionally small (smaller than DOT_RADIUS) for
 // precise, deliberate steps through the narrow corridors rather than
 // overshooting into a wall.
-const KEYBOARD_STEP = 3;
+const KEYBOARD_STEP = 10;
 // How long the wall-hit shake animation runs for — see .is-hit-shake in
 // scss/components/_labyrinth-game.scss; kept in sync with its `animation`
 // duration so the class can be removed (and so is re-triggerable on the
@@ -117,6 +134,17 @@ const HIT_SHAKE_DURATION_MS = 350;
 function readNumber(dataset, key, fallback) {
   const parsed = Number(dataset[key]);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+// Resolves this instance's seed string: an explicit data-labyrinth-seed, the
+// literal value "random" (a fresh one each time this runs — see "Attributes
+// on the container" doc above), or the day's storage key as a stable
+// per-day fallback.
+function resolveSeedString(dataset, storageKey) {
+  if (dataset.labyrinthSeed === 'random') {
+    return `random-${Math.random()}`;
+  }
+  return dataset.labyrinthSeed || storageKey;
 }
 
 // Reads this instance's maze configuration from its data-labyrinth-*
@@ -130,8 +158,9 @@ function readMazeConfig(dataset, storageKey) {
   const rows = readNumber(dataset, 'labyrinthRows', DEFAULT_ROWS);
   const cellSize = readNumber(dataset, 'labyrinthCellSize', DEFAULT_CELL_SIZE);
   const wallsWeight = readNumber(dataset, 'labyrinthWallsWeight', DEFAULT_WALLS_WEIGHT);
-  const seed = hashStringToSeed(dataset.labyrinthSeed || storageKey);
-  const generated = generateMaze({ cols, rows, cellSize, rng: mulberry32(seed) });
+  const shape = dataset.labyrinthShape === 'triangle' ? 'triangle' : 'rectangle';
+  const seed = hashStringToSeed(resolveSeedString(dataset, storageKey));
+  const generated = generateMaze({ cols, rows, cellSize, rng: mulberry32(seed), shape });
   // A canvas stroke straddles its path, half the lineWidth on each side —
   // so the outer boundary walls (drawn exactly along the maze's own edges,
   // at x/y 0 and width/height) would have their outward half clipped off
@@ -217,6 +246,31 @@ function dotTouchesWall(sampler, point) {
   return false;
 }
 
+// Distance, in maze-space px, between each point sampled along a move by
+// pathTouchesWall() below — small enough that a fast mouse drag (one
+// pointermove event can easily jump 50+ px) can't skip clean over a thin
+// wall between its start and end position without ever landing on it.
+const PATH_CHECK_STEP = 2;
+
+// Checking only the endpoint of a move (as a plain dotTouchesWall(point)
+// would) misses anything the ball passed through to get there — a fast
+// enough mouse movement can jump from one side of a wall straight past it
+// to open space on the other side, "teleporting" through it without either
+// position ever touching it. This instead walks the whole straight-line
+// path from `from` to `to` in PATH_CHECK_STEP steps and checks every one of
+// them, so a wall anywhere along the way still counts as a miss even if
+// both ends of the move happen to be in open space.
+function pathTouchesWall(sampler, from, to) {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  const steps = Math.max(1, Math.ceil(distance / PATH_CHECK_STEP));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const point = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+    if (dotTouchesWall(sampler, point)) return true;
+  }
+  return false;
+}
+
 export function initLabyrinthGame() {
   document.querySelectorAll('[data-js="labyrinth-game"]').forEach((game) => {
     const field = game.querySelector('[data-labyrinth-field]');
@@ -279,7 +333,7 @@ export function initLabyrinthGame() {
       goal.style.top = `${screen.y}px`;
     }
     if (status) {
-      status.textContent = `Attrape la boule et fais-la glisser de l'entrée jusqu'à la sortie, sans toucher les murs. Tu as droit à ${maxAttempts} essais.`;
+      status.textContent = `Tu as droit à ${maxAttempts} essais.`;
     }
 
     function recordLoss() {
@@ -324,8 +378,10 @@ export function initLabyrinthGame() {
       stopDragging(pointerId);
       triggerHitEffect();
       misses += 1;
-      // Stays right where it touched the wall — a hit only costs an
-      // attempt, it doesn't send the ball all the way back to the entrance.
+      // Stays exactly where it was (see attemptMove(), which never moves it
+      // onto a point that touches a wall in the first place) — a hit only
+      // costs an attempt, it doesn't send the ball all the way back to the
+      // entrance.
       if (misses >= maxAttempts) {
         recordLoss();
         return;
@@ -344,10 +400,18 @@ export function initLabyrinthGame() {
       finished = true;
       stopDragging(pointerId);
       game.classList.add('is-won');
-      // Deliberately not snapped to the exact goal point — it already got
-      // close enough to win right where it actually is (see goalRadius),
-      // and teleporting it the rest of the way to dead-center on top of
-      // that would read as the ball jumping, rather than arriving.
+      // Now safe to move the ball the rest of the way to dead-center on
+      // the goal — .is-won gives it a smooth position transition (see
+      // scss/components/_labyrinth-game.scss), so it reads as a deliberate
+      // little hop into place rather than a disorienting instant jump.
+      placeDot(maze.goal);
+      // Replays even on repeated calls (shouldn't happen since `finished`
+      // guards it, but matches the same remove/reflow/add shape as
+      // triggerHitEffect() for consistency) — the bounce and color change
+      // are both driven by this one class.
+      dot.classList.remove('labyrinth-win-bounce');
+      void dot.offsetWidth;
+      dot.classList.add('labyrinth-win-bounce');
       if (status) status.textContent = 'Bravo ! Tu as traversé le labyrinthe ! 🎉';
       if (alert) {
         alert.hidden = false;
@@ -375,12 +439,20 @@ export function initLabyrinthGame() {
     // reaching the exit — shared by both the mouse drag (pointermove) and
     // the keyboard (keydown) controls below.
     function attemptMove(point, pointerId) {
-      placeDot(point);
-
-      if (dotTouchesWall(sampler, point)) {
+      // Checks the whole path from the ball's current position, not just
+      // `point` itself (see pathTouchesWall()) — a fast mouse drag can
+      // easily jump clean over a thin wall between two otherwise-open
+      // points in a single pointermove event, which checking only `point`
+      // would completely miss, letting the ball "teleport" through it.
+      // Either way, the ball never gets placed at a point that touches a
+      // wall, so it can't be seen overlapping (or having passed through)
+      // one — it just stays at its last position, already confirmed safe.
+      if (pathTouchesWall(sampler, currentPoint, point)) {
         handleMiss(pointerId);
         return;
       }
+
+      placeDot(point);
 
       if (Math.hypot(point.x - maze.goal.x, point.y - maze.goal.y) <= maze.goalRadius) {
         handleWin(pointerId);
@@ -422,6 +494,7 @@ export function initLabyrinthGame() {
     // move with the arrow keys with no further click needed.
     startButton?.addEventListener('click', () => {
       startButton.hidden = true;
+      field.classList.add('started');
       dot.focus();
     });
 

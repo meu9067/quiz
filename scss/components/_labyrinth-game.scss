@@ -1,8 +1,7 @@
-// Labyrinth field: shows whatever maze js/labyrinth-game.js is configured
-// with — either a static image (data-labyrinth-src) as its background, or a
-// procedurally generated maze (data-labyrinth-generate) drawn onto a
-// .labyrinth-canvas appended into the field. Either way, the aspect-ratio
-// and visual are set inline by that script, not fixed here, so any maze can
+// Labyrinth field: shows a procedurally generated maze (see
+// js/labyrinth-game.js and js/labyrinth-maze-generator.js), drawn onto a
+// .labyrinth-canvas appended into the field. The aspect-ratio and visual
+// are set inline by that script, not fixed here, so any maze size/shape can
 // be plugged in without touching this file.
 @use '../abstracts/variables' as *;
 @use '../mixins/breakpoints' as *;
@@ -50,8 +49,7 @@
   height: 100%;
   border-radius: inherit;
   // Sits under the goal marker, ball and start button (z-index 1+) but
-  // above the field's own background-color — same layering role a static
-  // maze image's background would otherwise play.
+  // above the field's own background-color.
   z-index: 0;
 }
 
@@ -65,10 +63,11 @@
   border: 3px dashed $color-success;
   pointer-events: none;
   &:before {
-    content: "Brahim";
+    content: "Papifou";
     position: relative;
-    top: 32px;
-    left: -12px;
+    top: 2px;
+    left: -9px;
+    background: #ffffff5c;
   }
 }
 
@@ -93,9 +92,9 @@
   cursor: grab;
   z-index: 2;
   &:before {
-    content: "Papifou";
+    content: "Brahim";
     position: relative;
-    top: 10px;
+    top: 15px;
     left: -22px;
   }
 
@@ -111,6 +110,36 @@
     outline: 3px solid $color-primary;
     outline-offset: 2px;
   }
+
+  // On a win, js/labyrinth-game.js moves the ball the rest of the way to
+  // dead-center on the goal and swaps its color — this transition is what
+  // turns that move into a deliberate little glide into place instead of an
+  // instant jump (left/top only, so normal real-time dragging stays instant
+  // and doesn't lag behind the cursor/keyboard).
+  [data-js='labyrinth-game'].is-won & {
+    background: $color-success;
+    transition: left 0.25s ease-out, top 0.25s ease-out;
+  }
+
+  // The bounce itself — see handleWin() in js/labyrinth-game.js, which
+  // adds/removes this class the same remove-reflow-add way
+  // triggerHitEffect() does, so it can replay cleanly.
+  &.labyrinth-win-bounce {
+    animation: labyrinth-win-bounce 0.5s ease-out;
+  }
+}
+
+// A small hop in place — scoped to the ball only (not a shared keyframe),
+// since nothing else in the project needs quite this "landed and settled"
+// shape (a bigger bounce up front that settles into a smaller one, rather
+// than the project's existing bounce-ish keyframes, which either repeat
+// (pulse/heartBeat) or are full 3D flourishes (jello-horizontal)).
+@keyframes labyrinth-win-bounce {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-14px) scale(1.15); }
+  55% { transform: translateY(0) scale(0.95); }
+  75% { transform: translateY(-6px) scale(1.05); }
+  100% { transform: translateY(0) scale(1); }
 }
 
 // Covers the whole field until clicked (see data-labyrinth-start handling in

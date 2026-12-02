@@ -4,7 +4,12 @@
 
 .crane-field {
   position: relative;
-  height: 460px;
+  // Dynamic rather than a fixed px value, so the stack has roughly the
+  // same proportion of the viewport's height to fall through on both a
+  // small phone and a tall desktop window, instead of a fixed height that
+  // is either too cramped or leaves excess empty space.
+  height: 80vh;
+  max-height: 600px;
   width: 100%;
   margin: $spacing auto;
   overflow: hidden;
@@ -54,16 +59,16 @@
 .crane-held,
 .crane-block {
   position: absolute;
-  width: 80px;
-  height: 40px;
-  border: 3px solid $color-amber-dark;
-  border-radius: 5px;
-  background: $color-amber;
+  width: 150px;
   box-shadow: inset 0 -8px 0 rgba(146, 64, 14, 0.18);
   box-sizing: border-box;
 
   &[hidden] {
     display: none;
+  }
+
+  &.has-image {
+    box-shadow: none;
   }
 }
 

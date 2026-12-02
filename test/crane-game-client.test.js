@@ -29,8 +29,9 @@ async function loadCrane(dom) {
   global.CustomEvent = dom.window.CustomEvent;
   global.requestAnimationFrame = (callback) => { dom.window.__craneFrame = callback; return 1; };
   global.cancelAnimationFrame = () => {};
+  global.Image = dom.window.Image;
   const { initCraneGame } = await import(`../src/js/crane-game.js?t=${Date.now()}-${Math.random()}`);
-  initCraneGame();
+  await initCraneGame();
 }
 
 test('a previously lost game remains locked and dimmed on reload', async () => {
@@ -115,6 +116,162 @@ test('a missed block only loses that block — the stack is kept, then a final m
   assert.equal(dom.window.document.querySelector('#crane-form-wrapper').hidden, true);
   assert.ok(dom.window.document.querySelector('[data-crane-alert]').classList.contains('is-lost'));
   assert.equal(dom.window.document.querySelector('main > section').style.opacity, '0.5');
+});
+
+test('data-crane-images paints each block with its own image and sizes it from that image, cycling if there are fewer images than blocks', async () => {
+  const markup = `
+    <main class="page">
+      <section data-js="crane-game" data-crane-storage-key="crane-images" data-crane-max-attempts="2" data-crane-images="/a.png,/b.png">
+        <div data-crane-field>
+          <div data-crane-carriage><div data-crane-held></div></div>
+          <div data-crane-stack></div>
+        </div>
+        <button type="button" data-crane-drop>Lâcher le bloc</button>
+        <p data-crane-status></p>
+        <p data-crane-alert hidden></p>
+      </section>
+      <section id="crane-form-wrapper" hidden></section>
+    </main>
+  `;
+  const dom = new JSDOM(`<!doctype html><body>${markup}</body>`, { url: 'http://localhost/' });
+  dom.window.setTimeout = (callback) => { callback(); return 1; };
+  // jsdom doesn't actually fetch/decode images, so stub a synchronous
+  // `Image` that reports a different natural size per URL — a.png wide,
+  // b.png tall — so the test can check each block gets its own shape, not
+  // just its own picture.
+  dom.window.Image = class {
+    set src(value) {
+      this._src = value;
+      this.onload && this.onload();
+    }
+    get naturalWidth() { return this._src.includes('b.png') ? 40 : 80; }
+    get naturalHeight() { return this._src.includes('b.png') ? 80 : 40; }
+  };
+  await loadCrane(dom);
+
+  const held = dom.window.document.querySelector('[data-crane-held]');
+  assert.match(held.style.backgroundImage, /a\.png/);
+  assert.ok(parseFloat(held.style.width) > parseFloat(held.style.height)); // a.png is wide
+
+  const button = dom.window.document.querySelector('[data-crane-drop]');
+  button.click();
+  const stacked = dom.window.document.querySelector('[data-crane-stack] [data-crane-block]');
+  assert.match(stacked.style.backgroundImage, /a\.png/);
+  assert.ok(stacked.classList.contains('has-image'));
+  assert.match(held.style.backgroundImage, /b\.png/);
+  // Regression: the held preview previously shared one size across every
+  // block (taken from the first image only) — here b.png is tall, so the
+  // next block's preview must be taller than it is wide, not stuck at
+  // a.png's wide shape.
+  assert.ok(parseFloat(held.style.height) > parseFloat(held.style.width));
+
+  button.click();
+  const secondBlock = dom.window.document.querySelectorAll('[data-crane-stack] [data-crane-block]')[1];
+  assert.match(secondBlock.style.backgroundImage, /b\.png/);
+  assert.ok(parseFloat(secondBlock.style.height) > parseFloat(secondBlock.style.width));
+  assert.match(held.style.backgroundImage, /a\.png/); // cycles back
+  assert.ok(parseFloat(held.style.width) > parseFloat(held.style.height));
+});
+
+test('the block size matches the image\'s exact aspect ratio, even outside a narrow range', async () => {
+  const markup = `
+    <main class="page">
+      <section data-js="crane-game" data-crane-storage-key="crane-ratio" data-crane-max-attempts="2" data-crane-image="/tall.png">
+        <div data-crane-field>
+          <div data-crane-carriage><div data-crane-held></div></div>
+          <div data-crane-stack></div>
+        </div>
+        <button type="button" data-crane-drop>Lâcher le bloc</button>
+        <p data-crane-status></p>
+        <p data-crane-alert hidden></p>
+      </section>
+      <section id="crane-form-wrapper" hidden></section>
+    </main>
+  `;
+  const dom = new JSDOM(`<!doctype html><body>${markup}</body>`, { url: 'http://localhost/' });
+  dom.window.setTimeout = (callback) => { callback(); return 1; };
+  // A very tall, narrow source image (1:5 width/height) — well outside the
+  // old [0.3, 3] clamp, which would have forced it no taller than 3.33x its
+  // width instead of the true 5x.
+  dom.window.Image = class {
+    set src(_value) { this.onload && this.onload(); }
+    get naturalWidth() { return 20; }
+    get naturalHeight() { return 100; }
+  };
+  await loadCrane(dom);
+
+  const held = dom.window.document.querySelector('[data-crane-held]');
+  const width = parseFloat(held.style.width);
+  const height = parseFloat(held.style.height);
+  assert.ok(width > 0 && height > 0);
+  assert.ok(Math.abs(height / width - 5) < 0.1, `expected the block's ratio to match the image's true 1:5 ratio, got ${width}x${height}`);
+});
+
+test('the block width shrinks so 5 blocks of a tall image still fit above the floor', async () => {
+  const markup = `
+    <main class="page">
+      <section data-js="crane-game" data-crane-storage-key="crane-tall-stack" data-crane-max-attempts="2" data-crane-image="/very-tall.png">
+        <div data-crane-field style="height: 460px;">
+          <div data-crane-carriage><div data-crane-held></div></div>
+          <div data-crane-stack></div>
+        </div>
+        <button type="button" data-crane-drop>Lâcher le bloc</button>
+        <p data-crane-status></p>
+        <p data-crane-alert hidden></p>
+      </section>
+      <section id="crane-form-wrapper" hidden></section>
+    </main>
+  `;
+  const dom = new JSDOM(`<!doctype html><body>${markup}</body>`, { url: 'http://localhost/' });
+  dom.window.setTimeout = (callback) => { callback(); return 1; };
+  // A very tall, narrow image (1:4 width/height) — at the default 80px
+  // block width, 5 stacked blocks would be far taller than the field.
+  dom.window.Image = class {
+    set src(_value) { this.onload && this.onload(); }
+    get naturalWidth() { return 20; }
+    get naturalHeight() { return 80; }
+  };
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'clientHeight', { configurable: true, value: 460 });
+  await loadCrane(dom);
+
+  const held = dom.window.document.querySelector('[data-crane-held]');
+  const width = parseFloat(held.style.width);
+  const height = parseFloat(held.style.height);
+  // 5 blocks at the unscaled height would total ~5 * (80 * 4) = 1600px —
+  // far more than the field's ~460px. Scaled down, the full stack must fit
+  // above the floor.
+  assert.ok(height * 5 <= 460 - 32, `expected 5 blocks (${height}px each) to fit above the floor, total ${height * 5}`);
+  assert.ok(width > 0 && height > 0);
+});
+
+test('the carriage width matches the block width, so a narrower (or shrunk) image block stays centered under it', async () => {
+  const markup = `
+    <main class="page">
+      <section data-js="crane-game" data-crane-storage-key="crane-carriage" data-crane-max-attempts="2" data-crane-image="/very-tall.png">
+        <div data-crane-field style="height: 460px;">
+          <div data-crane-carriage><div data-crane-held></div></div>
+          <div data-crane-stack></div>
+        </div>
+        <button type="button" data-crane-drop>Lâcher le bloc</button>
+        <p data-crane-status></p>
+        <p data-crane-alert hidden></p>
+      </section>
+      <section id="crane-form-wrapper" hidden></section>
+    </main>
+  `;
+  const dom = new JSDOM(`<!doctype html><body>${markup}</body>`, { url: 'http://localhost/' });
+  dom.window.setTimeout = (callback) => { callback(); return 1; };
+  dom.window.Image = class {
+    set src(_value) { this.onload && this.onload(); }
+    get naturalWidth() { return 20; }
+    get naturalHeight() { return 80; }
+  };
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'clientHeight', { configurable: true, value: 460 });
+  await loadCrane(dom);
+
+  const held = dom.window.document.querySelector('[data-crane-held]');
+  const carriage = dom.window.document.querySelector('[data-crane-carriage]');
+  assert.equal(carriage.style.width, held.style.width);
 });
 
 test('day 11-13 provides a gated crane claim form and registers the game assets', () => {

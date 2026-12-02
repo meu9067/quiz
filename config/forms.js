@@ -428,7 +428,7 @@ const days = {
 	day1213: {day: '12-13', award: '0'},
 	day1214: {day: '12-14', award: 'M'},
 	day1215: {day: '12-15', award: 'V'},
-	day1216: {day: '12-16', award: 'I'},
+	day1216: {day: '12-16', award: 'I', game: 'craneClaim'},
 	day1217: {day: '12-17', award: 'E'},
 	day1218: {day: '12-18', award: 'X'},
 	day1219: {day: '12-19', award: 'J'},
