@@ -1,29 +1,58 @@
-// Labyrinth field: the real maze artwork (public/images/labyrinth.png) as
-// the field's background, at its own aspect ratio so the on-screen ball
-// lines up with js/labyrinth-game.js's pixel-sampled collision — see that
-// file for the entrance/exit coordinates measured from the artwork.
+// Labyrinth field: shows whatever maze js/labyrinth-game.js is configured
+// with — either a static image (data-labyrinth-src) as its background, or a
+// procedurally generated maze (data-labyrinth-generate) drawn onto a
+// .labyrinth-canvas appended into the field. Either way, the aspect-ratio
+// and visual are set inline by that script, not fixed here, so any maze can
+// be plugged in without touching this file.
 @use '../abstracts/variables' as *;
 @use '../mixins/breakpoints' as *;
 
 .labyrinth-field {
   position: relative;
   width: 100%;
-  max-width: 480px;
-  // Matches MAZE_IMAGE_WIDTH/HEIGHT in js/labyrinth-game.js (593 x 518) —
-  // keeps the displayed artwork undistorted and its pixels lined up with
-  // that script's collision sampling regardless of the field's own width.
-  aspect-ratio: 593 / 518;
+  max-width: 900px;
   margin: $spacing auto;
-  border: 1px dashed $color-gray-border;
-  border-radius: $radius-lg;
   background-color: $color-white;
-  background-image: url('/images/labyrinth.png');
   background-size: 100% 100%;
   background-repeat: no-repeat;
+  &:before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: #00000070;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  &.started {
+    &:before {
+      display: none;
+    }
+  }
 
   @include below-tablet {
     margin: $spacing-small auto;
   }
+
+  // Briefly shakes the field on a wall touch — see triggerHitEffect() in
+  // js/labyrinth-game.js, which adds/removes this class — reusing the
+  // shared shakeX keyframes (scss/abstracts/_animations.scss) rather than
+  // defining another one just for this.
+  &.is-hit-shake {
+    animation: shakeX 0.35s ease-in-out;
+  }
+}
+
+.labyrinth-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  // Sits under the goal marker, ball and start button (z-index 1+) but
+  // above the field's own background-color — same layering role a static
+  // maze image's background would otherwise play.
+  z-index: 0;
 }
 
 .labyrinth-goal {
@@ -35,28 +64,40 @@
   background: rgba(21, 128, 61, 0.15);
   border: 3px dashed $color-success;
   pointer-events: none;
+  &:before {
+    content: "Brahim";
+    position: relative;
+    top: 32px;
+    left: -12px;
+  }
 }
 
 [data-labyrinth-dot] {
   position: absolute;
-  width: 18px;
-  height: 18px;
-  margin: -9px 0 0 -9px;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
   border-radius: 50%;
   background: $color-accent;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
-  // A larger invisible hit area than the visible 18px ball, so it stays
+  // A larger invisible hit area than the visible 14px ball, so it stays
   // easy to grab on touch — see background-clip/border below, the same
   // trick as the image-choice circular badge uses to pad a hit area
   // without inflating what's actually drawn.
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
   background-clip: content-box;
-  border: 8px solid transparent;
+  border: 7px solid transparent;
   touch-action: none;
   cursor: grab;
   z-index: 2;
+  &:before {
+    content: "Papifou";
+    position: relative;
+    top: 10px;
+    left: -22px;
+  }
 
   [data-js='labyrinth-game'].is-dragging & {
     cursor: grabbing;
@@ -64,12 +105,32 @@
 
   // Keyboard users can tab to the ball and drive it with the arrow keys
   // (see the keydown handling in js/labyrinth-game.js) — a visible focus
-  // ring on the visible 18px ball (not the larger invisible hit area) marks
+  // ring on the visible 14px ball (not the larger invisible hit area) marks
   // when it's listening.
   &:focus-visible {
     outline: 3px solid $color-primary;
     outline-offset: 2px;
   }
+}
+
+// Covers the whole field until clicked (see data-labyrinth-start handling in
+// js/labyrinth-game.js), both hiding the maze behind a deliberate "start"
+// step and keeping the ball from being grabbed by accident before then.
+.labyrinth-start {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  z-index: 10;
+  border-radius: $radius-lg;
+  background: #00bf63;
+  color: $color-white;
+  font-size: $font-size-lg;
+  height: 80px;
+  width: 300px;
+  display: inline-block;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
 }
 
 [data-js='labyrinth-game'] {
