@@ -19,6 +19,21 @@ test('main module initializes the today link and saved-name greeting', async () 
   assert.match(dom.window.document.getElementById('day-greeting').textContent, /Salut, Ada/);
 });
 
+test('the homepage date display is overwritten with the test-date override, not whatever the server rendered', async () => {
+  const dom = new JSDOM(
+    '<body data-test-date-override="2026-12-25"><div id="home-today-date">30 <span>Nov</span></div></body>',
+    { url: 'http://localhost/', runScripts: 'dangerously' }
+  );
+  await new Promise((resolve) => dom.window.document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+  global.window = dom.window;
+  global.document = dom.window.document;
+  const { initMain } = await import('../src/js/main.js');
+  initMain();
+
+  const homeTodayDate = dom.window.document.getElementById('home-today-date');
+  assert.equal(homeTodayDate.textContent.trim(), '25 déc'.replace('déc', 'Déc'));
+});
+
 test('a visitor who already has a name cookie does not see the name form flash on /home-name/ (static hosting trailing slash)', async () => {
   // Static hosting (Cloudflare) serves /home-name as /home-name/index.html
   // and 307-redirects the bare path to the trailing-slash one — so in

@@ -6,10 +6,11 @@
 // requests every known route exactly like a browser would, so the output is
 // guaranteed to match what you've been testing locally with `npm start`.
 //
-// Note: the home page's "Go to today's page" link, and which dates have a
-// real /day/<date> page, are both resolved at BUILD time (via server.js's
-// getCurrentDate()/TEST_DATE_OVERRIDE). Re-run `npm run deploy` (or schedule
-// it, e.g. a daily CI cron) to roll the link over to a new day.
+// Note: "what day is it" is never baked in here — the home page's "Go to
+// today's page" link is resolved client-side (src/js/main.js), and which
+// /day/<date> is actually shown for "today" is decided live, per request,
+// by src/worker.js. So this build output stays valid indefinitely; no daily
+// rebuild/redeploy is needed just to roll "today" forward.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -74,37 +75,24 @@ async function main() {
       }
     }
 
-    // Every real views/pages/days/<date>.hbs page. Only the actual current
-    // date (per server.js's getCurrentDate()/TEST_DATE_OVERRIDE) renders its
-    // real content (status 200) — every other day renders the same "not
-    // available" message a nonexistent date would (status 404), which is
-    // still written out as that day's static page. Re-run the build (e.g. a
-    // daily CI cron) to roll which day is "available" forward.
+    // Every real views/pages/days/<date>.hbs page, pre-rendered once with
+    // the "is this actually today?" check bypassed (?date=true), stored
+    // under day-available/<date>/. Which of these is actually shown for
+    // "today" is decided live, on every request, by src/worker.js — not
+    // baked in here — so this output stays valid no matter when the build
+    // ran, and never needs a daily rebuild just to roll "today" forward.
     for (const dateSlug of dayPageNames) {
-      const { status, body } = await fetchPath(port, `/day/${dateSlug}`);
+      const { status, body } = await fetchPath(port, `/day/${dateSlug}?date=true`);
 
-      if (status !== 200 && status !== 404) {
-        throw new Error(`Failed to render /day/${dateSlug} (status ${status})`);
+      if (status !== 200) {
+        throw new Error(`Failed to render /day/${dateSlug}?date=true (status ${status})`);
       }
 
-      writeHtml(path.join('day', dateSlug), body);
-
-      // Also pre-render the real content with the date check bypassed
-      // (?date=true), stored under day-available/<date>/, so the
-      // /day/* Pages Function can serve it on request even though the
-      // static dist/day/<date>/ page above shows "not available" for every
-      // day except whichever one was "today" at build time.
-      const bypassed = await fetchPath(port, `/day/${dateSlug}?date=true`);
-
-      if (bypassed.status !== 200) {
-        throw new Error(`Failed to render /day/${dateSlug}?date=true (status ${bypassed.status})`);
-      }
-
-      writeHtml(path.join('day-available', dateSlug), bypassed.body);
+      writeHtml(path.join('day-available', dateSlug), body);
     }
 
-    // Fallback markup shown by the /day/* Pages Function (functions/day/[date].js)
-    // for any date that doesn't have a pre-rendered page above.
+    // Fallback markup shown by src/worker.js for any date that doesn't have
+    // a pre-rendered page above, or isn't actually today.
     const unavailable = await fetchPath(port, '/day/0000-00-00');
     fs.writeFileSync(path.join(DIST_DIR, 'day-unavailable.html'), unavailable.body);
   } finally {
