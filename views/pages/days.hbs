@@ -2,9 +2,14 @@
   <h1>Tous les jours</h1>
   <p>Chaque page de jour qui existe pour l'instant — les nouvelles apparaissent ici automatiquement, rien à ajouter à la main.</p>
   {{#if days.length}}
-    <ul id="days-list">
+    <ul id="days-list" class="days-list">
       {{#each days}}
-        <li><a href="/day/{{this.slug}}?date=true">{{this.slug}}</a> — {{this.label}}</li>
+        <li>
+          <a href="/day/{{this.slug}}?date=true">
+            <img src="/images/days/{{this.slug}}.png" alt="Aperçu de la page du {{this.slug}}" loading="lazy" class="days-list__screenshot" />
+            <span>{{this.slug}} — {{this.label}}</span>
+          </a>
+        </li>
       {{/each}}
     </ul>
   {{else}}

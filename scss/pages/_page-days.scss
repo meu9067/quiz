@@ -1,0 +1,40 @@
+@use '../abstracts/variables' as *;
+// Styles for the "days" listing page (views/pages/days.hbs), which shows
+// one link per day page alongside a screenshot of that page (see
+// scripts/screenshot-days.js for how the screenshots are generated).
+.days-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1.5rem;
+  list-style: none;
+  padding: 0;
+
+  li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    text-decoration: none;
+    color: inherit;
+
+
+  }
+}
+
+.days-list__screenshot {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  transition: all 0.1s ease-in-out;
+  &:hover {
+    box-shadow: 0 0 4px 0px $color-success;
+    transform: scale(1.05);
+    transition: all 0.1s ease-in-out;
+  }
+}
