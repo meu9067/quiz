@@ -34,7 +34,7 @@ async function loadCrane(dom) {
   await initCraneGame();
 }
 
-test('a previously lost game remains locked and dimmed on reload', async () => {
+test('a previously "lost" game is playable again on reload — losses are no longer persisted', async () => {
   const markup = craneMarkup({ storageKey: 'crane-already-lost' });
   const seed = new JSDOM(`<!doctype html><body>${markup}</body>`, { url: 'http://localhost/' });
   global.document = seed.window.document;
@@ -45,12 +45,8 @@ test('a previously lost game remains locked and dimmed on reload', async () => {
   dom.window.document.cookie = seed.window.document.cookie;
   await loadCrane(dom);
 
-  assert.equal(dom.window.document.querySelector('[data-crane-drop]').disabled, true);
-  assert.match(dom.window.document.querySelector('[data-crane-status]').textContent, /déjà perdu/);
-  const alert = dom.window.document.querySelector('[data-crane-alert]');
-  assert.equal(alert.hidden, false);
-  assert.ok(alert.classList.contains('is-lost'));
-  assert.equal(dom.window.document.querySelector('main > section').style.opacity, '0.5');
+  assert.equal(dom.window.document.querySelector('[data-crane-drop]').disabled, false);
+  assert.equal(dom.window.document.querySelector('[data-crane-alert]').hidden, true);
   assert.equal(dom.window.document.querySelector('#crane-form-wrapper').hidden, true);
 });
 
@@ -111,7 +107,9 @@ test('a missed block only loses that block — the stack is kept, then a final m
   dom.window.__craneFrame(900);
   button.click();
 
-  assert.deepEqual(SiteCookie.getGame('crane-miss'), { date: '11-13', failed: true });
+  // The loss still ends this session's attempt, but is no longer persisted —
+  // only the `name` field survives in the shared cookie.
+  assert.equal(SiteCookie.getGame('crane-miss'), null);
   assert.equal(button.disabled, true);
   assert.equal(dom.window.document.querySelector('#crane-form-wrapper').hidden, true);
   assert.ok(dom.window.document.querySelector('[data-crane-alert]').classList.contains('is-lost'));

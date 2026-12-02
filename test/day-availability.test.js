@@ -37,7 +37,7 @@ test("the actual current day's page renders its real content", async () => {
   assert.doesNotMatch(body, /Page non disponible/);
 });
 
-test("a different day's existing page is reported unavailable when visited directly", async () => {
+test("a different day's existing page renders fine when visited directly — every game is playable any time", async () => {
   const todaySlug = formatDateSlug(getCurrentDate());
   const otherSlug = dayPageNames.find((slug) => slug !== todaySlug);
 
@@ -45,8 +45,8 @@ test("a different day's existing page is reported unavailable when visited direc
 
   const { status, body } = await get(`/day/${otherSlug}`);
 
-  assert.equal(status, 404);
-  assert.match(body, /Page non disponible/);
+  assert.equal(status, 200);
+  assert.doesNotMatch(body, /Page non disponible/);
   assert.match(body, new RegExp(otherSlug));
 });
 

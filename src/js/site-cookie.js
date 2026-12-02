@@ -41,18 +41,16 @@ export const SiteCookie = {
     data[key] = value;
     writeAll(data);
   },
-  getGame(key) {
-    const games = readAll().games || {};
-    return Object.prototype.hasOwnProperty.call(games, key) ? games[key] : null;
+  // Game results are intentionally not persisted — every game other than
+  // the saved name is disabled from using cookies, so a loss never locks a
+  // game out on a later visit.
+  getGame() {
+    return null;
   },
-  setGame(key, value) {
-    const data = readAll();
-    data.games = data.games || {};
-    data.games[key] = value;
-    writeAll(data);
-  },
+  setGame() {},
   clearAll() {
     const data = readAll();
-    writeAll( {});
+    const name = Object.prototype.hasOwnProperty.call(data, 'name') ? data.name : null;
+    writeAll(name !== null ? { name } : {});
   },
 };

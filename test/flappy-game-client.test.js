@@ -38,7 +38,7 @@ function flappyMarkup({ storageKey = 'flappy-test' } = {}) {
   `;
 }
 
-test('a game already lost on a previous visit stays locked and dimmed on load', async () => {
+test('a previously "lost" game is playable again on reload — losses are no longer persisted', async () => {
   const markup = flappyMarkup({ storageKey: 'flappy-already-lost' });
   const seedHtml = `<!DOCTYPE html><html><body>${markup}</body></html>`;
   const seedDom = new JSDOM(seedHtml, { runScripts: 'dangerously', url: 'http://localhost/' });
@@ -52,19 +52,11 @@ test('a game already lost on a previous visit stays locked and dimmed on load', 
   dom.window.document.cookie = cookie;
   await loadFlappy(dom);
 
-  const status = dom.window.document.querySelector('[data-flappy-status]');
-  assert.match(status.textContent, /déjà perdu/);
-
   const alertEl = dom.window.document.querySelector('[data-flappy-alert]');
-  assert.equal(alertEl.hidden, false);
-  assert.match(alertEl.textContent, /déjà perdue/);
-  assert.ok(alertEl.classList.contains('is-lost'));
+  assert.equal(alertEl.hidden, true);
 
   const startButton = dom.window.document.querySelector('[data-flappy-start]');
-  assert.equal(startButton.disabled, true);
-
-  const section = dom.window.document.querySelector('main > section');
-  assert.equal(section.style.opacity, '0.5');
+  assert.equal(startButton.disabled, false);
 });
 
 test('clicking the start button is required before the field reacts to a flap, then kicks off the run', async () => {

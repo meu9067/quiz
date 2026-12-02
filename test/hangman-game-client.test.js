@@ -58,7 +58,7 @@ test('guessing every letter wins and reveals the win form', async () => {
   assert.equal(formWrapper.hidden, false);
 });
 
-test('running out of mistakes loses, records the cookie, and dims the page', async () => {
+test('running out of mistakes loses but does not persist a lockout cookie', async () => {
   const dom = await renderHangman(hangmanMarkup({ word: 'CAT', maxMistakes: 2, storageKey: 'hangman-lose-test' }));
 
   guess(dom, 'X');
@@ -70,14 +70,13 @@ test('running out of mistakes loses, records the cookie, and dims the page', asy
   assert.match(status.textContent, /Perdu/);
 
   const { SiteCookie } = await import('../src/js/site-cookie.js');
-  const saved = SiteCookie.getGame('hangman-lose-test');
-  assert.ok(saved && saved.failed === true);
+  assert.equal(SiteCookie.getGame('hangman-lose-test'), null);
 
   const section = dom.window.document.querySelector('main > section');
   assert.equal(section.style.opacity, '0.5');
 });
 
-test('a game already lost on a previous visit stays locked and dimmed on load', async () => {
+test('a previously "lost" game is playable again on reload — losses are no longer persisted', async () => {
   const markup = hangmanMarkup({ word: 'CAT', storageKey: 'hangman-already-lost' });
   const seedHtml = `<!DOCTYPE html><html><body data-test-date-override="">${markup}</body></html>`;
   const seedDom = new JSDOM(seedHtml, { runScripts: 'dangerously', url: 'http://localhost/' });
@@ -88,13 +87,10 @@ test('a game already lost on a previous visit stays locked and dimmed on load', 
 
   const dom = await renderHangman(markup, cookie);
 
-  const status = dom.window.document.querySelector('[data-hangman-status]');
-  assert.match(status.textContent, /déjà perdu/);
-
   const keyboard = dom.window.document.querySelector('[data-hangman-keyboard]');
   const anyEnabled = [...keyboard.querySelectorAll('button')].some((b) => !b.disabled);
-  assert.equal(anyEnabled, false);
+  assert.equal(anyEnabled, true);
 
   const section = dom.window.document.querySelector('main > section');
-  assert.equal(section.style.opacity, '0.5');
+  assert.notEqual(section.style.opacity, '0.5');
 });

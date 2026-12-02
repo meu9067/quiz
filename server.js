@@ -204,7 +204,11 @@ pageNames.forEach((name) => {
   app.get(routePath, (req, res) => {
     const todayDateParts = formatDateParts(getCurrentDate());
 
-    res.render(`pages/${name}`, {
+    // Home no longer shows its own content — it displays the same listing
+    // as /days.
+    const viewName = name === 'home' ? 'days' : name;
+
+    res.render(`pages/${viewName}`, {
       title: pageTitle(name),
       pageName: name,
       pages: pageNames, // handy for building nav links in header partial
@@ -231,12 +235,10 @@ pageNames.forEach((name) => {
       award: req.query.award || '',
     });
   });
-
-  // Also expose /home even when it's mapped to "/" so both work.
-  if (name === 'home') {
-    app.get('/home', (req, res) => res.redirect('/'));
-  }
 });
+
+// /home still works as an alias for "/" so both work.
+app.get('/home', (req, res) => res.redirect('/'));
 
 // --- A real page per day, under views/pages/days ---
 // (day page files + dayPageNames are computed above, before pageNames.forEach,
@@ -246,21 +248,9 @@ dayPageNames.forEach((dateSlug) => {
   app.get(`/day/${dateSlug}`, (req, res) => {
     const todayDateParts = formatDateParts(dateFromSlug(dateSlug));
 
-    // A day's real content is only shown on its actual date (per
-    // getCurrentDate()/TEST_DATE_OVERRIDE) — visiting another day's page
-    // directly (e.g. a future day whose file already exists in the repo, or
-    // a past day after it's gone by) shows the same "not available" message
-    // as a date with no page file at all. ?date=true skips this
-    // check entirely, showing the page regardless of the actual date.
-    const skipDateCheck = req.query?.date === 'true';
-    if (!skipDateCheck && dateSlug !== formatDateSlug(getCurrentDate())) {
-      return res.status(404).render('day-unavailable', {
-        title: 'Page non disponible',
-        pages: pageNames,
-        date: dateSlug,
-      });
-    }
-
+    // Every day page that exists on disk is playable any time, regardless
+    // of its actual date — the date gate that used to 404 pages outside
+    // their day has been removed.
     res.render(`pages/days/${dateSlug}`, {
       title: `Jour ${dateSlug}`,
       pageName: 'day',

@@ -141,7 +141,7 @@ test('a wrong or missing answer anywhere, including on a page not currently slid
 	assert.ok(status.classList.contains('form-status--error'));
 });
 
-test('running out of attempts locks the whole form, including the pagination buttons', async () => {
+test('running out of attempts loses but does not persist a lockout cookie', async () => {
 	const dom = await renderQuizForm(quizFormMarkup({ storageKey: 'nine-quiz-lost', maxAttempts: 1 }));
 	const form = dom.window.document.getElementById('nine-quiz-form');
 	const status = form.querySelector('[data-form-status]');
@@ -155,8 +155,7 @@ test('running out of attempts locks the whole form, including the pagination but
 	assert.ok([...form.elements].every((field) => field.disabled));
 
 	const { SiteCookie } = await import('../src/js/site-cookie.js');
-	const saved = SiteCookie.getGame('nine-quiz-lost');
-	assert.ok(saved && saved.failed === true);
+	assert.equal(SiteCookie.getGame('nine-quiz-lost'), null);
 });
 
 test('day 11-30 provides a 9-question, perfect-score-required quiz mixing radio and image questions, and registers the pagination assets', () => {

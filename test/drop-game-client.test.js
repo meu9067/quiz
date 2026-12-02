@@ -22,7 +22,7 @@ function dropMarkup({ storageKey = 'drop-test' } = {}) {
   `;
 }
 
-test('a game already lost on a previous visit stays locked and dimmed on load', async () => {
+test('a previously "lost" game is playable again on reload — losses are no longer persisted', async () => {
   const markup = dropMarkup({ storageKey: 'drop-already-lost' });
   const seedHtml = `<!DOCTYPE html><html><body>${markup}</body></html>`;
   const seedDom = new JSDOM(seedHtml, { runScripts: 'dangerously', url: 'http://localhost/' });
@@ -45,12 +45,9 @@ test('a game already lost on a previous visit stays locked and dimmed on load', 
   const { initDropGame } = await import(`../src/js/drop-game.js?t=${Date.now()}-${Math.random()}`);
   initDropGame();
 
-  const status = dom.window.document.querySelector('[data-drop-status]');
-  assert.match(status.textContent, /déjà perdu/);
-
   const objects = [...dom.window.document.querySelectorAll('[data-drop-object]')];
-  assert.ok(objects.every((obj) => obj.classList.contains('is-locked')));
+  assert.ok(objects.every((obj) => !obj.classList.contains('is-locked')));
 
   const section = dom.window.document.querySelector('main > section');
-  assert.equal(section.style.opacity, '0.5');
+  assert.notEqual(section.style.opacity, '0.5');
 });

@@ -181,7 +181,7 @@ test('a quiz with data-max-attempts allows one wrong answer before locking', asy
   assert.equal(SiteCookie.getGame('image-quiz-11-06'), null);
 });
 
-test('a quiz with data-max-attempts locks and records the cookie after a second wrong answer', async () => {
+test('a quiz with data-max-attempts loses but does not persist a lockout cookie', async () => {
   const dom = await renderForm(quizMarkup());
   const form = dom.window.document.getElementById('dayQuiz-form');
   const status = form.querySelector('[data-form-status]');
@@ -197,11 +197,10 @@ test('a quiz with data-max-attempts locks and records the cookie after a second 
   assert.ok([...form.elements].every((field) => field.disabled), 'every field is disabled once locked');
 
   const { SiteCookie } = await import('../src/js/site-cookie.js');
-  const saved = SiteCookie.getGame('image-quiz-11-06');
-  assert.ok(saved && saved.failed === true);
+  assert.equal(SiteCookie.getGame('image-quiz-11-06'), null);
 });
 
-test('a quiz with data-max-attempts stays locked across a fresh page load once already failed', async () => {
+test('a quiz with data-max-attempts is playable again on a fresh page load — losses are no longer persisted', async () => {
   const firstLoad = await renderForm(quizMarkup());
   const firstForm = firstLoad.window.document.getElementById('dayQuiz-form');
   firstForm.querySelector('[value="a"]').checked = true;
@@ -216,6 +215,6 @@ test('a quiz with data-max-attempts stays locked across a fresh page load once a
   const secondForm = secondLoad.window.document.getElementById('dayQuiz-form');
   const secondStatus = secondForm.querySelector('[data-form-status]');
 
-  assert.equal(secondStatus.textContent, "You've used up your attempt.");
-  assert.ok([...secondForm.elements].every((field) => field.disabled));
+  assert.notEqual(secondStatus.textContent, "You've used up your attempt.");
+  assert.ok([...secondForm.elements].every((field) => !field.disabled));
 });
