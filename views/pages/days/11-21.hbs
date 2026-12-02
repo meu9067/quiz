@@ -1,0 +1,40 @@
+<section>
+    <h1>Jour {{date}}</h1>
+    <p id="day-greeting"></p>
+</section>
+
+<section data-js="picture-quiz-game" class="picture-quiz-game" data-picture-quiz-max-errors="3" data-picture-quiz-storage-key="picture-quiz-11-21">
+    <h2>Le quiz en images de papi</h2>
+    <p>9 questions, 9 images, une seule bonne réponse à chaque fois. Clique sur l'image qui correspond à la question affichée — attention, tu n'as droit qu'à 3 erreurs !</p>
+
+    <p data-picture-quiz-question></p>
+    <p data-picture-quiz-status></p>
+
+    <div class="quiz-grid" data-picture-quiz-grid></div>
+
+    <div data-picture-quiz-images hidden>
+        <img src="/images/quiz/quiz1.png" data-key="1">
+        <img src="/images/quiz/quiz2.png" data-key="2">
+        <img src="/images/quiz/quiz3.png" data-key="3">
+        <img src="/images/quiz/quiz4.png" data-key="4">
+        <img src="/images/quiz/quiz5.png" data-key="5">
+        <img src="/images/quiz/quiz6.png" data-key="6">
+        <img src="/images/quiz/quiz7.png" data-key="7">
+        <img src="/images/quiz/quiz8.png" data-key="8">
+        <img src="/images/quiz/quiz9.png" data-key="9">
+    </div>
+
+    <div data-picture-quiz-questions hidden>
+        <div data-answer="1">Quelle image montre la boisson préférée de papi ?</div>
+        <div data-answer="2">Quelle image montre son animal préféré ?</div>
+        <div data-answer="3">Quelle image montre son sport préféré ?</div>
+        <div data-answer="4">Quelle image montre son dessert préféré ?</div>
+        <div data-answer="5">Quelle image montre sa destination de vacances préférée ?</div>
+        <div data-answer="6">Quelle image montre son jeu de société préféré ?</div>
+        <div data-answer="7">Quelle image montre sa saison préférée ?</div>
+        <div data-answer="8">Quelle image montre son instrument de musique préféré ?</div>
+        <div data-answer="9">Quelle image montre son métier ?</div>
+    </div>
+</section>
+
+{{> win-form-wrapper id="picture-quiz" heading="Bravo, sans-faute ! 🎉" form=formsByName.dayPictureQuiz1121}}

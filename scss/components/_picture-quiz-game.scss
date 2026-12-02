@@ -1,0 +1,112 @@
+// Picture quiz game: 3x3 grid of image cards that flip to their back face
+// once correctly matched to the on-screen question, plus the red error
+// outline shown on a wrong click.
+@use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
+
+.picture-quiz-game {
+  [data-picture-quiz-question] {
+    min-height: 2.5rem;
+    font-size: $font-size-xl;
+    font-family: $font-family-2;
+    color: $color-coral;
+    text-align: center;
+  }
+
+  [data-picture-quiz-status] {
+    font-size: $font-size-md;
+    color: $color-olive;
+    text-align: center;
+    margin-bottom: $spacing-small;
+  }
+}
+
+.quiz-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin: $spacing 0;
+  max-width: 480px;
+
+  @include below-tablet {
+    margin: $spacing-small 0;
+  }
+}
+
+.quiz-grid-card {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: $radius-md;
+  background: $color-white;
+  cursor: pointer;
+  padding: 0;
+  perspective: 600px;
+  border: 4px solid transparent;
+  transition: border-color 0.2s ease;
+
+  &__face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: $font-size-lg;
+    border-radius: 6px;
+    backface-visibility: hidden;
+    transition: transform 0.3s ease;
+  }
+
+  &__face--front {
+    background: $color-white;
+    transform: rotateY(0deg);
+  }
+
+  &__face--back {
+    background: $color-success;
+    color: $color-white;
+    transform: rotateY(-180deg);
+  }
+
+  &__image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: $radius-md;
+  }
+
+  &.is-flipped {
+    .quiz-grid-card__face--front {
+      transform: rotateY(180deg);
+    }
+
+    .quiz-grid-card__face--back {
+      transform: rotateY(0deg);
+    }
+  }
+
+  &.is-answered {
+    cursor: default;
+  }
+
+  &.is-wrong {
+    border-color: $color-danger;
+    animation: quiz-grid-card-shake 0.5s ease;
+  }
+
+  &.is-locked {
+    cursor: default;
+    pointer-events: none;
+  }
+}
+
+@keyframes quiz-grid-card-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}

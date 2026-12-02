@@ -276,8 +276,8 @@ const games = {
 
 	// Claim-only variants: no quiz here, just a name field — these days are
 	// instead gated behind a browser game played elsewhere on the page (see
-	// js/memory-game.js, js/hangman-game.js, js/drop-game.js and
-	// js/flappy-game.js and js/crane-game.js, which reveal the wrapped form once that game is
+	// js/memory-game.js, js/hangman-game.js, js/drop-game.js,
+	// js/picture-quiz-game.js, js/flappy-game.js and js/crane-game.js, which reveal the wrapped form once that game is
 	// won — see views/partials/win-form-wrapper.hbs). Only the success
 	// wording differs per game, so each is a thin `claimForm` variant.
 	memoryClaim: (page, victoryAward) => claimForm(page, victoryAward, {
@@ -294,6 +294,10 @@ const games = {
 
 	flappyClaim: (page, victoryAward) => claimForm(page, victoryAward, {
 		successMessage: 'Bien volé — ta victoire a été enregistrée !',
+	}),
+
+	pictureQuizClaim: (page, victoryAward) => claimForm(page, victoryAward, {
+		successMessage: 'Bien répondu — ta victoire a été enregistrée !',
 	}),
 
 	craneClaim: (page, victoryAward) => claimForm(page, victoryAward, {
@@ -411,6 +415,7 @@ const days = {
 	dayFlappy1119: {day: '11-19', award: 'F', game: 'flappyClaim'},
 	dayFlappy1113: {day: '11-13', award: 'G', game: 'craneClaim'},
 	dayLabyrinth1120: {day: '11-20', award: 'H', game: 'labyrinthClaim'},
+	dayPictureQuiz1121: {day: '11-21', award: 'I', game: 'pictureQuizClaim'},
 	day1130: {day: '11-30', award: 'Q', game: 'multipleChoiceQuiz'},
 
 	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz', introText: '<p>Aujourd’hui on va parler d’un saint homme que Papi admirait énormément. </p> <p> Il fait partie de ce que l’on peut appeler les “7 guides spirituels de Papi” et aujourd’hui c’est justement sa fête ! Quand tu auras deviné de qui il s’agit,  demande à tes parents de te raconter ce qu’ils savent de lui et ses points communs avec Papifou.</p>'},
@@ -447,6 +452,7 @@ const GAME_LABELS = {
 	memoryClaim: 'Jeu de mémoire',
 	hangmanClaim: 'Jeu du pendu',
 	dropClaim: 'Jeu du tri (Drop)',
+	pictureQuizClaim: 'Quiz photo (grille)',
 	flappyClaim: 'Jeu Flappy',
 	craneClaim: 'Jeu de la grue',
 	labyrinthClaim: 'Jeu du labyrinthe',
