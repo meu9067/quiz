@@ -117,7 +117,7 @@ export function initPictureQuizGame() {
         <span class="quiz-grid-card__face quiz-grid-card__face--front" aria-hidden="true">
           <img src="${image.src}" alt="" class="quiz-grid-card__image">
         </span>
-        <span class="quiz-grid-card__face quiz-grid-card__face--back" aria-hidden="true">✓</span>
+        <span class="quiz-grid-card__face quiz-grid-card__face--back" aria-hidden="true"></span>
       `;
       card.addEventListener('click', () => onCardClick(card));
       return card;

@@ -51,6 +51,13 @@ export function initHangmanGame() {
   // scss/components/_hangman-game.scss.
   const JEWEL_GLIMMER_MS = 900;
 
+  // Each space-separated word is wrapped in its own span (kept on one line
+  // via CSS `white-space: nowrap`) so the layout can only wrap the display
+  // between words, never in the middle of one. The gap between spans mixes
+  // a breakable space with non-breaking ones so it stays wider than the gap
+  // between letters and remains a valid wrap point.
+  const WORD_GAP = ' \u00A0\u00A0';
+
   function goToDefeat() {
     SiteGameUI.goToDefeat();
   }
@@ -128,19 +135,29 @@ export function initHangmanGame() {
       }
     }
 
+    function isRevealed(letter) {
+      return letter === ' ' || guessed.has(letter);
+    }
+
     function isWordComplete() {
-      return word.split('').every((letter) => guessed.has(letter));
+      return word.split('').every((letter) => isRevealed(letter));
+    }
+
+    // Each space-separated word is wrapped in its own span so the layout
+    // can wrap between words but never in the middle of one.
+    function wordGroupMarkup(mapLetter) {
+      return word
+        .split(' ')
+        .map((part) => `<span class="hangman-word-group">${part.split('').map(mapLetter).join(' ')}</span>`)
+        .join(WORD_GAP);
     }
 
     function renderWord() {
-      wordDisplay.textContent = word
-        .split('')
-        .map((letter) => (guessed.has(letter) ? letter : '_'))
-        .join(' ');
+      wordDisplay.innerHTML = wordGroupMarkup((letter) => (isRevealed(letter) ? letter : '_'));
     }
 
     function revealWord() {
-      wordDisplay.textContent = word.split('').join(' ');
+      wordDisplay.innerHTML = wordGroupMarkup((letter) => letter);
     }
 
     function onWin() {

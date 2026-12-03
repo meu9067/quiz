@@ -55,6 +55,11 @@
   word-break: break-all;
   overflow-wrap: break-word;
 
+  .hangman-word-group {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
   @include below-tablet {
     font-size: 3.9rem;
     letter-spacing: 0.15rem;
@@ -139,8 +144,8 @@
   gap: 40px;
   justify-content: space-between;
 
-  @include below-mobile {
-    flex-direction: column;
+  @include below-tablet {
+    flex-direction: column-reverse;
     align-items: self-start;
   }
 }
@@ -158,7 +163,5 @@
   margin-bottom: -100px;
   font-family: $font-family-1;
   left: 150px;
-  @include below-mobile {
-    display: none;
-  }
+
 }
