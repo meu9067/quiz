@@ -28,3 +28,31 @@
     }
   }
 }
+
+.rebus {
+
+  h2 {
+    color:$color-olive;
+    font-size: $font-size-md;
+
+  }
+
+  h3 {
+    font-family: $font-family-2;
+    color:$color-warning;
+    font-size: $font-size-sm;
+  }
+  .images {
+    display: grid;
+    grid-template-columns: 1fr;
+    justify-content: center;
+    align-items: center;
+
+    div {
+      flex: 1;
+    }
+    img {
+      width: 100%;
+    }
+  }
+}

@@ -1,9 +1,28 @@
-<section>
-    <h1><strong>Jour {{date}}</strong></h1>
-    <p id="day-greeting"></p>
+
+<section
+        data-js="flappy-game"
+        data-flappy-max-losses="10"
+        data-flappy-max-attempts="6"
+        data-flappy-goal-distance="4000"
+        data-flappy-storage-key="flappy-11-13"
+>
+    <h2> TOUJOURS PLUS HAUT</h2>
+    <p data-flappy-status></p>
+
+    <p>Attention, une fois que tu auras cliqué sur COMMENCER, ne lâche pas notre cher Hamilton,
+        APPUIE SUR LA BARRE D'ESPACE ET NE TOUCHE PAS LES BORDS !
+        Évite tous les obstacles poilus pour arriver à la victoire !</p>
+    <div class="flappy-field" data-flappy-field>
+        <button type="button" class="btn color-amber" data-flappy-start>Commencer</button>
+        <div class="flappy-bird" data-flappy-bird style="left: 80px;"><img src="/images/flappy/flappy-1.png" style="height: 80px; max-width:unset"></div>
+        <div class="flappy-goal" data-flappy-goal></div>
+    </div>
+
+    <div data-flappy-mountain-images hidden>
+        <img src="/images/flappy/ham.png" width="390" height="538" alt="">
+    </div>
+
 </section>
 
-<section>
-    <h2>Réclame la lettre du jour ! 🎁</h2>
-    {{> form formsByName.day1213}}
-</section>
+{{> win-form-wrapper id="flappy" heading="Tu as atteint la ligne d'arrivée. ! 🎉" form=formsByName.day1213}}
+

@@ -1,0 +1,331 @@
+// Fishing game: a handful of "fish" (images) swim across a lane at the
+// bottom of the field, each one a candidate drawn at random from a pool of
+// 10 declared on the page — 5 "good" ones that must be caught and 5 "bad"
+// ones that must be avoided. The hook only ever tracks the pointer/finger
+// horizontally while resting near the surface (pointermove moves it left/
+// right only); clicking/tapping casts its line straight down to the
+// clicked/tapped y, catching whichever fish's actual rendered image the
+// cast landed inside (with a small forgiving margin) before reeling back
+// up to the surface.
+//
+// Any element opting in with `data-js="fishing-game"` becomes playable — no
+// per-page JS required. The 10 candidate images (and which ones are valid)
+// are declared right on the page as child elements (see markup below), so
+// several pages can reuse this same script with different images.
+//
+// Expected markup inside the container:
+//   data-fishing-field        the area the hook follows the pointer across
+//                             and fish swim through
+//   data-fishing-catches      (optional) a tray overlaid on the field that
+//                             this script fills with a thumbnail of each
+//                             good fish once it's caught — so the player
+//                             can see at a glance which ones are already
+//                             done and don't need chasing again
+//   data-fishing-lane         the strip fish swim along (appended to by
+//                             this script; any child nodes there on load
+//                             are removed)
+//   data-fishing-hook         the hook's container, tracking the pointer's
+//                             x at all times (resting at a fixed depth near
+//                             the surface — see js/fishing-game.js), with:
+//     data-fishing-hook-line    stretched from the surface down to the
+//                               hook's current depth on every cast
+//     data-fishing-hook-dot     the hook itself, sitting at the bottom of
+//                               the line
+//   data-fishing-status       status text (progress / success / fail / win / lose)
+//   data-fishing-images (hidden, holds the candidate pool, one <img> each):
+//     data-key             unique id for this image (reused across however
+//                           many lanes show it over the course of the game)
+//     data-fishing-valid   "true" for a fish that must be caught, "false"
+//                           for one that must be avoided
+//
+// Optional attributes on the container:
+//   data-fishing-max-mistakes   wrong catches allowed before losing (default 3)
+//   data-fishing-lanes          how many fish swim at once (default 4)
+//   data-fishing-storage-key    key used to remember a loss so a page refresh
+//                                can't be used to retry (defaults to
+//                                `fishing-<path>`, derived from the URL,
+//                                matching the `<game>-<date>` scheme used by
+//                                js/drop-game.js and js/labyrinth-game.js) —
+//                                stored via the shared SiteCookie (see
+//                                js/site-cookie.js), so this game's result
+//                                lives alongside every other field in the
+//                                site's one cookie.
+//
+// On a win (every valid image caught at least once), this shows
+// `#fishing-form-wrapper` (if present on the page) — the same way
+// js/drop-game.js and js/labyrinth-game.js gate their "claim your win" form.
+//
+// On the configured number of wrong catches, the shared SiteCookie records
+// `{ date, failed: true }` under this game's storage key. If that's already
+// present on load, the game renders as already lost and casting is disabled.
+import { SiteCookie } from './site-cookie.js';
+import { SiteDate } from './site-date.js';
+import { SiteGameUI } from './site-game-ui.js';
+import { SitePageFade } from './site-page-fade.js';
+
+const CATCH_PADDING = 10; // px — extra forgiveness around a fish's actual image box
+const REST_DEPTH = 24; // px — how far the line hangs below the surface at rest
+const REEL_DELAY_MS = 300; // how long the line stays cast before reeling back up
+const CATCH_CLIMB_MS = 650; // how long a caught fish stops and climbs out of the water
+
+export function initFishingGame() {
+  const games = document.querySelectorAll('[data-js="fishing-game"]');
+
+  function goToDefeat() {
+    SiteGameUI.goToDefeat();
+  }
+
+  games.forEach((game) => {
+    const field = game.querySelector('[data-fishing-field]');
+    const lane = game.querySelector('[data-fishing-lane]');
+    const hook = game.querySelector('[data-fishing-hook]');
+    const hookLine = game.querySelector('[data-fishing-hook-line]');
+    const hookDot = game.querySelector('[data-fishing-hook-dot]');
+    const catches = game.querySelector('[data-fishing-catches]');
+    const status = game.querySelector('[data-fishing-status]');
+    const templates = [...game.querySelectorAll('[data-fishing-images] img')];
+    if (!field || !lane || !hook || !hookLine || !hookDot || templates.length === 0) return;
+
+    const maxMistakes = parseInt(game.dataset.fishingMaxMistakes, 10) || 3;
+    const laneCount = parseInt(game.dataset.fishingLanes, 10) || 4;
+    const storageKey = game.dataset.fishingStorageKey || `fishing-${location.pathname}`;
+
+    const pool = templates.map((img) => ({
+      key: img.dataset.key,
+      src: img.getAttribute('src'),
+      alt: img.getAttribute('alt') || '',
+      valid: img.dataset.fishingValid === 'true',
+      caught: false,
+    }));
+    const totalValid = pool.filter((item) => item.valid).length;
+
+    let caught = 0;
+    let mistakes = 0;
+    let over = false;
+    let busy = false;
+
+    lane.innerHTML = '';
+    const fish = [];
+    for (let i = 0; i < laneCount; i += 1) {
+      fish.push(createFish(i));
+    }
+
+    if (SiteCookie.getGame(storageKey)) {
+      over = true;
+      lockFish();
+      setStatus('Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.');
+      SitePageFade.fadeOut();
+      goToDefeat();
+      return;
+    }
+
+    setStatus(`Attrape les ${totalValid} bons poissons avec ta canne à pêche. Tu as droit à ${maxMistakes} erreurs seulement !`);
+
+    setDepth(REST_DEPTH);
+
+    field.addEventListener('pointermove', onFieldPointerMove);
+    field.addEventListener('pointerdown', onFieldPointerMove);
+    field.addEventListener('click', onFieldClick);
+
+    function createFish(index) {
+      const el = document.createElement('img');
+      el.className = 'fishing-fish';
+      assignRandomImage(el);
+      randomizeSwim(el, index);
+      el.addEventListener('animationiteration', () => {
+        if (!over) assignRandomImage(el);
+      });
+      lane.appendChild(el);
+      return el;
+    }
+
+    // Picks a still-uncaught image at random from the pool for this fish to
+    // display next — called on load and every time its swim animation loops
+    // (and right after a successful catch), which is what keeps "which
+    // image shows up where" unpredictable rather than fixed per lane.
+    function assignRandomImage(el) {
+      const available = pool.filter((item) => !item.caught);
+      if (available.length === 0) return;
+      const item = available[Math.floor(Math.random() * available.length)];
+      el.src = item.src;
+      el.alt = item.alt;
+      el.dataset.key = item.key;
+      el.dataset.valid = String(item.valid);
+    }
+
+    // Replaces a just-caught fish with a fresh one swimming in from the
+    // right edge again, rather than resuming mid-lane from wherever the
+    // catch froze it — restarting its swim animation (so it jumps back to
+    // the keyframe's 0% position) before handing it a new random image.
+    function respawnFish(el) {
+      el.style.animation = 'none';
+      void el.offsetWidth; // force reflow so re-enabling restarts the animation
+      assignRandomImage(el);
+      el.style.animation = '';
+    }
+
+    // Drops a small thumbnail of a just-caught fish into the catches tray
+    // overlaid on the field, so the player can see which good fish are
+    // already done (and stop chasing them) instead of having to remember.
+    function addCatchThumbnail(item) {
+      if (!catches) return;
+      const thumb = document.createElement('img');
+      thumb.className = 'fishing-catch';
+      thumb.src = item.src;
+      thumb.alt = item.alt;
+      catches.appendChild(thumb);
+    }
+
+    function randomizeSwim(el, index) {
+      const duration = (4 + Math.random() * 3).toFixed(2); // 4s–7s
+      const delay = (-(Math.random() * 7)).toFixed(2); // negative = starts mid-swim
+      const top = ((index + 0.5) / laneCount) * 100;
+      el.style.setProperty('--swim-duration', `${duration}s`);
+      el.style.setProperty('--swim-delay', `${delay}s`);
+      el.style.top = `${top.toFixed(1)}%`;
+    }
+
+    function onFieldPointerMove(event) {
+      if (over) return;
+      const fieldRect = field.getBoundingClientRect();
+      moveHookTo(event.clientX - fieldRect.left);
+    }
+
+    function onFieldClick(event) {
+      if (over || busy) return;
+
+      const fieldRect = field.getBoundingClientRect();
+      const x = event.clientX - fieldRect.left;
+      const y = Math.max(REST_DEPTH, Math.min(event.clientY - fieldRect.top, fieldRect.height));
+
+      moveHookTo(x);
+      setDepth(y);
+
+      const target = findClosestFish(fieldRect, x, y);
+      busy = true;
+      setTimeout(() => {
+        busy = false;
+        if (target) resolveCatch(target);
+        else setStatus(`Raté ! Essaie encore.`);
+        setDepth(REST_DEPTH);
+      }, REEL_DELAY_MS);
+    }
+
+    function moveHookTo(x) {
+      hook.style.left = `${x}px`;
+    }
+
+    // Stretches the line (and moves the hook down to the bottom of it)
+    // straight down to `depth` pixels below the surface — called on every
+    // cast, with a CSS transition on both making it glide there rather than
+    // jump, and again afterwards to reel it back up to REST_DEPTH.
+    function setDepth(depth) {
+      hookLine.style.height = `${depth}px`;
+      hookDot.style.top = `${depth}px`;
+    }
+
+    // A cast catches whichever fish's actual rendered image box (plus a
+    // small CATCH_PADDING margin for forgiveness) the hook landed inside —
+    // matching the hit area to what's visually on screen, rather than a
+    // circular radius around each fish's center (which could call a click
+    // just outside the image a catch, or miss one near its edges).
+    function findClosestFish(fieldRect, x, y) {
+      let best = null;
+      let bestDistance = Infinity;
+
+      fish.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        const left = rect.left - fieldRect.left - CATCH_PADDING;
+        const right = rect.right - fieldRect.left + CATCH_PADDING;
+        const top = rect.top - fieldRect.top - CATCH_PADDING;
+        const bottom = rect.bottom - fieldRect.top + CATCH_PADDING;
+
+        if (x < left || x > right || y < top || y > bottom) return;
+
+        const centerX = rect.left + rect.width / 2 - fieldRect.left;
+        const centerY = rect.top + rect.height / 2 - fieldRect.top;
+        const distance = Math.hypot(centerX - x, centerY - y);
+
+        if (distance < bestDistance) {
+          best = el;
+          bestDistance = distance;
+        }
+      });
+
+      return best;
+    }
+
+    function resolveCatch(el) {
+      const item = pool.find((candidate) => candidate.key === el.dataset.key);
+
+      if (!item || item.caught) {
+        // Another fish already caught this same image since it last
+        // looped — nothing left to catch here right now.
+        setStatus('Ce poisson est déjà attrapé, essaie-en un autre !');
+        return;
+      }
+
+      if (item.valid) {
+        item.caught = true;
+        caught += 1;
+        setStatus(`Attrapé ! ${caught} / ${totalValid} bons poissons trouvés.`);
+        addCatchThumbnail(item);
+
+        // Freeze the fish in place (its swim animation pauses, via the
+        // is-correct CSS rule) and let it climb up and out of the water
+        // before either winning or respawning a fresh fish from the right
+        // edge in its place — rather than swapping its image out from
+        // under it mid-animation.
+        el.classList.add('is-correct');
+        setTimeout(() => {
+          el.classList.remove('is-correct');
+          if (caught >= totalValid) {
+            onWin();
+          } else {
+            respawnFish(el);
+          }
+        }, CATCH_CLIMB_MS);
+      } else {
+        mistakes += 1;
+        el.classList.add('is-wrong');
+        setTimeout(() => el.classList.remove('is-wrong'), 400);
+        setStatus(`Ce n'est pas un bon poisson ! ${Math.max(maxMistakes - mistakes, 0)} erreur(s) restante(s).`);
+
+        if (mistakes >= maxMistakes) {
+          onLose();
+        }
+      }
+    }
+
+    function onWin() {
+      over = true;
+      setStatus(`Bravo, tu as attrapé les ${totalValid} bons poissons ! 🎉`);
+      lockFish();
+      SiteGameUI.revealWinForm('fishing');
+      game.dispatchEvent(new CustomEvent('fishing-game:won', { bubbles: true }));
+    }
+
+    function onLose() {
+      over = true;
+      setStatus(`Perdu ! Tu as fait ${mistakes} erreurs.`);
+      lockFish();
+      SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
+      SitePageFade.fadeOut();
+      game.dispatchEvent(new CustomEvent('fishing-game:lost', { bubbles: true }));
+      goToDefeat();
+    }
+
+    function lockFish() {
+      field.removeEventListener('click', onFieldClick);
+      field.removeEventListener('pointermove', onFieldPointerMove);
+      field.removeEventListener('pointerdown', onFieldPointerMove);
+      fish.forEach((el) => el.classList.add('is-locked'));
+    }
+
+    function setStatus(message) {
+      if (status) status.textContent = message;
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initFishingGame);

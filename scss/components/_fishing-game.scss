@@ -1,0 +1,171 @@
+// Fishing game: a water field with a lane of fish swimming across it (see
+// js/fishing-game.js, which appends/animates the fish) and a hook that only
+// ever moves left/right while resting near the surface, then casts its
+// line straight down to wherever the player clicks/taps before reeling
+// back up — see .fishing-hook__line/.fishing-hook__dot below.
+@use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
+
+.fishing-game {
+  [data-fishing-status] {
+    font-size: $font-size-md;
+    color: $color-olive;
+    text-align: center;
+    margin-bottom: $spacing-small;
+  }
+}
+
+.fishing-field {
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  min-height: 420px;
+  margin: $spacing auto;
+  overflow: hidden;
+  border-radius: $radius-lg;
+  background: linear-gradient(180deg, #8ecae6 0%, #219ebc 100%);
+  cursor: crosshair;
+
+  @include below-tablet {
+    min-height: 320px;
+    margin: $spacing-small auto;
+  }
+}
+
+.fishing-lane {
+  position: absolute;
+  inset: 0;
+}
+
+@keyframes fishing-swim {
+  0% {
+    left: 105%;
+  }
+  100% {
+    left: -20%;
+  }
+}
+
+.fishing-fish {
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+  transform: translateY(-50%);
+  animation: fishing-swim var(--swim-duration, 5s) linear infinite;
+  animation-delay: var(--swim-delay, 0s);
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
+  border-radius: 50%;
+  aspect-ratio:  1 / 1;
+  transition: transform  0.4s ease-in-out;
+
+  &.is-correct {
+    // Pausing the swim animation here is what makes the catch "stop" the
+    // fish in place (its `left` keyframe value freezes) instead of letting
+    // it keep sliding while this transition plays.
+    animation-play-state: paused;
+    opacity: 0;
+    transform: translateY(-50%) translateY(-140px) scale(0.5);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  &.is-wrong {
+    outline: 4px solid red;
+    background: red;
+    box-shadow: 0 0px 10px red;
+    transition: opacity 0.4s ease;
+  }
+
+  &.is-locked {
+    animation-play-state: paused;
+  }
+}
+
+.fishing-hook {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  // No transition on left: the hook is repositioned on every pointermove
+  // (see js/fishing-game.js), so it tracks the cursor/finger in real time
+  // rather than trailing behind it. Its depth (line height/dot position)
+  // only changes on a cast — see __line/__dot below.
+  z-index: 2;
+}
+
+.fishing-hook__line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.8);
+  transform: translateX(-50%);
+  // Animates between the resting depth and wherever the last cast reached
+  // — see setDepth() in js/fishing-game.js, which sets this height inline.
+  transition: height 0.25s ease;
+}
+
+.fishing-hook__dot {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: $color-white;
+  border: 3px solid $color-accent;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+  // Mirrors the line's height transition, so the hook glides down to the
+  // bottom of the line on a cast and back up to it afterwards, instead of
+  // jumping between depths.
+  transition: top 0.25s ease;
+}
+
+// Tray overlaid on top of the water, filled in by js/fishing-game.js with a
+// thumbnail of every good fish caught so far — a running reminder of which
+// ones are already done, so the player doesn't keep chasing them.
+.fishing-catches {
+  position: absolute;
+  top: $spacing-small;
+  left: $spacing-small;
+  right: $spacing-small;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.fishing-catch {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  padding: 3px;
+  border-radius: $radius-md;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  animation: fishing-catch-pop 0.35s ease;
+
+  @include below-tablet {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@keyframes fishing-catch-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}

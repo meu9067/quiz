@@ -231,38 +231,6 @@ const games = {
 		],
 	}),
 
-	marsQuiz: (page, victoryAward) => radioQuiz({
-		page,
-		question: 'Quelle planète est surnommée la planète rouge ?',
-		victoryAward,
-		options: [
-			{value: 'a', label: 'Vénus'},
-			{value: 'b', label: 'Mars', correct: true},
-			{value: 'c', label: 'Jupiter'},
-		],
-	}),
-
-	mathQuiz: (page, victoryAward) => radioQuiz({
-		page,
-		question: 'Combien font 6 + 7 ?',
-		victoryAward,
-		options: [
-			{value: 'a', label: '12'},
-			{value: 'b', label: '13', correct: true},
-			{value: 'c', label: '14'},
-		],
-	}),
-
-	planetQuiz: (page, victoryAward) => radioQuiz({
-		page,
-		question: 'Quelle est la plus grande planète du système solaire ?',
-		victoryAward,
-		options: [
-			{value: 'a', label: 'Jupiter', correct: true},
-			{value: 'b', label: 'Saturne'},
-			{value: 'c', label: 'Neptune'},
-		],
-	}),
 
 	// Free-text quiz — guess the saint Papi admired, from the photos shown
 	// on the page (see views/pages/days/12-01.hbs). Accepts any case.
@@ -270,6 +238,15 @@ const games = {
 		page,
 		question: 'Demande à un parent d\'écrire la réponse pour toi pour être sûr de ne pas te tromper !',
 		answer: 'charles de foucauld',
+		successMessage: 'Correct ! Tu as deviné.',
+		victoryAward,
+	}),
+
+
+	rebusQuiz: (page, victoryAward) => textQuiz({
+		page,
+		question: 'Demande à un parent d\'écrire la réponse pour toi pour être sûr de ne pas te tromper !',
+		answer: 'aucune bete au monde',
 		successMessage: 'Correct ! Tu as deviné.',
 		victoryAward,
 	}),
@@ -306,6 +283,10 @@ const games = {
 
 	labyrinthClaim: (page, victoryAward) => claimForm(page, victoryAward, {
 		successMessage: 'Bien navigué — ta victoire a été enregistrée !',
+	}),
+
+	fishingClaim: (page, victoryAward) => claimForm(page, victoryAward, {
+		successMessage: 'Bien pêché — ta victoire a été enregistrée !',
 	}),
 
 	// Multiple-choice quiz, shown 3 at a time (see multiRadioQuiz() above and
@@ -416,6 +397,7 @@ const days = {
 	dayFlappy1113: {day: '11-13', award: 'G', game: 'craneClaim'},
 	dayLabyrinth1120: {day: '11-20', award: 'H', game: 'labyrinthClaim'},
 	dayPictureQuiz1121: {day: '11-21', award: 'I', game: 'pictureQuizClaim'},
+	dayFishing1122: {day: '11-22', award: 'K', game: 'fishingClaim'},
 	day1130: {day: '11-30', award: 'Q', game: 'multipleChoiceQuiz'},
 
 	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz', introText: '<p>Aujourd’hui on va parler d’un saint homme que Papi admirait énormément. </p> <p> Il fait partie de ce que l’on peut appeler les “7 guides spirituels de Papi” et aujourd’hui c’est justement sa fête ! Quand tu auras deviné de qui il s’agit,  demande à tes parents de te raconter ce qu’ils savent de lui et ses points communs avec Papifou.</p>'},
@@ -435,7 +417,7 @@ const days = {
 	day1215: {day: '12-15', award: 'V'},
 	day1216: {day: '12-16', award: 'I', game: 'craneClaim'},
 	day1217: {day: '12-17', award: 'E'},
-	day1218: {day: '12-18', award: 'X'},
+	day1218: {day: '12-18', award: 'X', game: 'rebusQuiz'},
 	day1219: {day: '12-19', award: 'J'},
 };
 
@@ -456,6 +438,7 @@ const GAME_LABELS = {
 	flappyClaim: 'Jeu Flappy',
 	craneClaim: 'Jeu de la grue',
 	labyrinthClaim: 'Jeu du labyrinthe',
+	fishingClaim: 'Jeu de la pêche',
 	multipleChoiceQuiz: 'Quiz à choix multiples',
 };
 
@@ -509,13 +492,6 @@ module.exports = {
 		],
 	}),
 
-	rebous: textQuiz({
-		page: 'rebous',
-		question: 'Écris ta réponse ici...',
-		answer: 'charles de foucauld',
-		successMessage: "Correct ! C'est la bonne.",
-		errorMessage: "Pas tout à fait — retente ta chance.",
-	}),
 
 	// Every day's form (Nov 6-13 and Dec 1-19), generated from `days` and
 	// `games` above — add, remove or rework a day there, not here.

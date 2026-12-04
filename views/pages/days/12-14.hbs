@@ -1,9 +1,28 @@
-<section>
-    <h1><strong>Jour {{date}}</strong></h1>
-    <p id="day-greeting"></p>
+
+<section
+        data-js="hangman-game"
+        data-hangman-word="Bambino"
+        data-hangman-max-mistakes="4"
+        data-hangman-storage-key="hangman-11-10"
+>
+
+    <h2>Devine le nom de celui qui attendait toujours les petits cousins à Ifourir </h2>
+
+    <div class="hangman">
+        <div class="hangman__image-wrapper">
+            <p class="hangman-speach"></p>
+            <span class="hangman-jewel" data-hangman-jewel aria-hidden="true"></span>
+            <img data-hangman-image class="hangman-image" alt="Hangman stage 0"/>
+        </div>
+        <div class="hangman__game-wrapper">
+            <p class="hangman-word" data-hangman-word-display></p>
+            <div class="hangman-keyboard" data-hangman-keyboard></div>
+            <p data-hangman-status></p>
+<!--            <p class="green">INDICE : Boisson</p>-->
+        </div>
+    </div>
 </section>
 
-<section>
-    <h2>Réclame la lettre du jour ! 🎁</h2>
-    {{> form formsByName.day1214}}
-</section>
+{{> win-form-wrapper id="hangman" heading="Tu as deviné ! 🎉" form=formsByName.day1204}}
+
+
