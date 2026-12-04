@@ -124,7 +124,7 @@ const WALL_LUMINANCE = 180;
 // everything else here — intentionally small (smaller than DOT_RADIUS) for
 // precise, deliberate steps through the narrow corridors rather than
 // overshooting into a wall.
-const KEYBOARD_STEP = 10;
+const KEYBOARD_STEP = 40;
 // How long the wall-hit shake animation runs for — see .is-hit-shake in
 // scss/components/_labyrinth-game.scss; kept in sync with its `animation`
 // duration so the class can be removed (and so is re-triggerable on the

@@ -425,7 +425,7 @@ export function initFlappyGame() {
     function onWin() {
       over = true;
       cancelAnimationFrame(rafId);
-      setStatus('Tu as atteint le drapeau ! 🎉');
+      setStatus('Tu as atteint la ligne d\'arrivée ! 🎉');
       showAlert('is-won', 'Gagné !');
       showOverlay('Gagné ', { label: 'Rejouer', onClick: playAgain });
 
