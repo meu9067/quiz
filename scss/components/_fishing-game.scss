@@ -24,6 +24,9 @@
   overflow: hidden;
   border-radius: $radius-lg;
   background: linear-gradient(180deg, #8ecae6 0%, #219ebc 100%);
+  background-image: url('/images/fishing/sea.png');
+  background-size: cover;
+  background-position: bottom left;
   cursor: crosshair;
 
   @include below-tablet {

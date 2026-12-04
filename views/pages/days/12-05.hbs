@@ -1,30 +1,29 @@
 
-
 <section
-        data-js="drop-game"
-        data-drop-max-mistakes="2"
-        data-drop-storage-key="drop-11-11"
+        data-js="flappy-game"
+        data-flappy-max-losses="10"
+        data-flappy-max-attempts="6"
+        data-flappy-goal-distance="2000"
+        data-flappy-storage-key="flappy-11-12"
 >
-    <h2 class="green">Remplis le sac de papi avec les choses qu’il avait toujours sur lui.
-    </h2>
-    <p class="red center">Attention ! Si tu te trompes plus de deux fois, tu perds la lettre du jour...</p>
+    <h2> TOUJOURS PLUS HAUT</h2>
+    <p data-flappy-status></p>
 
-    <div class="drop-field" data-drop-field>
-        <div class="drop-box" data-drop-target><img src="/images/sac/sac0.png"></div>
-
-        <div id="drop-obj-1" class="drop-object" data-drop-object data-drop-valid="true"><img src="/images/sac/sac1.png"></div>
-        <div id="drop-obj-2" class="drop-object" data-drop-object data-drop-valid="false"><img src="/images/sac/sac2.png"></div>
-        <div id="drop-obj-3" class="drop-object" data-drop-object data-drop-valid="true"><img src="/images/sac/sac3.png"></div>
-        <div id="drop-obj-4" class="drop-object" data-drop-object data-drop-valid="false"><img src="/images/sac/sac4.png"></div>
-        <div id="drop-obj-5" class="drop-object" data-drop-object data-drop-valid="true"><img src="/images/sac/sac5.png"></div>
-        <div id="drop-obj-6" class="drop-object" data-drop-object data-drop-valid="true"><img src="/images/sac/sac6.png"></div>
-        <div id="drop-obj-7" class="drop-object" data-drop-object data-drop-valid="false"><img src="/images/sac/sac7.png"></div>
-        <div id="drop-obj-8" class="drop-object" data-drop-object data-drop-valid="true"><img src="/images/sac/sac8.png"></div>
-
+<p>Attention, une fois que tu auras cliqué sur COMMENCER, ne lâche pas notre cher Hamilton,
+    APPUIE SUR LA BARRE D'ESPACE ET NE TOUCHE PAS LES BORDS !
+    Évite tous les obstacles poilus pour arriver à la victoire !</p>
+    <div class="flappy-field" data-flappy-field>
+        <button type="button" class="btn color-amber" data-flappy-start>Commencer</button>
+        <div class="flappy-bird" data-flappy-bird style="left: 80px;"><img src="/images/flappy/ham.png" style="height: 100px; max-width:unset"></div>
+        <div class="flappy-goal" data-flappy-goal></div>
     </div>
 
-    <p data-drop-status></p>
+    <div data-flappy-mountain-images hidden>
+        <img src="/images/flappy/flappy-1.png" width="390" height="538" alt="">
+        <img src="/images/flappy/flappy-2.png" width="369" height="492" alt="">
+    </div>
+
 </section>
 
-{{> win-form-wrapper id="drop"  form=formsByName.day1205}}
+{{> win-form-wrapper id="flappy" heading="Tu as atteint la ligne d'arrivée. ! 🎉" form=formsByName.day1205}}
 
