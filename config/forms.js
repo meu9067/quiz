@@ -289,6 +289,10 @@ const games = {
 		successMessage: 'Bien pêché — ta victoire a été enregistrée !',
 	}),
 
+	puzzleClaim: (page, victoryAward) => claimForm(page, victoryAward, {
+		successMessage: 'Bien reconstitué — ta victoire a été enregistrée !',
+	}),
+
 	// Multiple-choice quiz, shown 3 at a time (see multiRadioQuiz() above and
 	// js/quiz-pagination.js) — only 6 of the questions need to be right to
 	// win. Mixes plain radio questions with one image-choice question
@@ -398,6 +402,7 @@ const days = {
 	dayLabyrinth1120: {day: '11-20', award: 'H', game: 'labyrinthClaim'},
 	dayPictureQuiz1121: {day: '11-21', award: 'I', game: 'pictureQuizClaim'},
 	dayFishing1122: {day: '11-22', award: 'K', game: 'fishingClaim'},
+	dayPuzzle1123: {day: '11-23', award: 'L', game: 'puzzleClaim'},
 	day1130: {day: '11-30', award: 'Q', game: 'multipleChoiceQuiz'},
 
 	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz', introText: '<p>Aujourd’hui on va parler d’un saint homme que Papi admirait énormément. </p> <p> Il fait partie de ce que l’on peut appeler les “7 guides spirituels de Papi” et aujourd’hui c’est justement sa fête ! Quand tu auras deviné de qui il s’agit,  demande à tes parents de te raconter ce qu’ils savent de lui et ses points communs avec Papifou.</p>'},
@@ -439,6 +444,7 @@ const GAME_LABELS = {
 	craneClaim: 'Jeu de la grue',
 	labyrinthClaim: 'Jeu du labyrinthe',
 	fishingClaim: 'Jeu de la pêche',
+	puzzleClaim: 'Jeu du puzzle',
 	multipleChoiceQuiz: 'Quiz à choix multiples',
 };
 
