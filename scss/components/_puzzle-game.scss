@@ -1,0 +1,115 @@
+// Puzzle field: a board (snap target) and a tray (pieces start scattered
+// here), both drawn onto by js/puzzle-game.js, which also appends/moves the
+// piece canvases themselves — only layout/chrome lives here.
+@use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
+
+.puzzle-field {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: $spacing auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-small;
+
+  @include below-tablet {
+    margin: $spacing-small auto;
+  }
+}
+
+.puzzle-board {
+  position: relative;
+  max-width: 100%;
+  border: 3px dashed $color-gray-border-light;
+  border-radius: $radius-lg;
+  background: $color-gray-100;
+}
+
+.puzzle-tray {
+  position: relative;
+  width: 100%;
+  min-height: 140px;
+  border: 2px dashed $color-gray-border;
+  border-radius: $radius-lg;
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.puzzle-piece {
+  position: absolute;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
+  z-index: 2;
+
+  &.is-dragging {
+    cursor: grabbing;
+    z-index: 20;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5));
+  }
+
+  &.is-placed {
+    cursor: default;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+  }
+}
+
+.puzzle-timer {
+  position: absolute;
+  top: $spacing-small;
+  right: $spacing-small;
+  z-index: 15;
+  min-width: 56px;
+  padding: 0.35rem 0.75rem;
+  border-radius: $radius-md;
+  background: $color-white;
+  border: 2px solid $color-primary;
+  color: $color-primary;
+  font-size: $font-size-lg;
+  font-weight: 700;
+  text-align: center;
+
+  [data-js='puzzle-game'].is-urgent & {
+    border-color: $color-danger;
+    color: $color-danger;
+  }
+}
+
+// Covers the whole field until clicked (see data-puzzle-start handling in
+// js/puzzle-game.js) — the same "deliberate start" overlay used by
+// .labyrinth-start and .crane-start, so the countdown never starts before
+// the player means it to.
+.puzzle-start {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  z-index: 10;
+  border: none;
+  border-radius: $radius-lg;
+  background: $color-primary;
+  color: $color-white;
+  font-size: $font-size-lg;
+  cursor: pointer;
+}
+
+.puzzle-field.started .puzzle-start {
+  display: none;
+}
+
+[data-puzzle-status] {
+  margin: $spacing-small 0;
+  text-align: center;
+}
+
+[data-js='puzzle-game'] {
+  &.is-lost .puzzle-board,
+  &.is-lost .puzzle-tray {
+    border-color: $color-danger;
+    opacity: 0.6;
+  }
+
+  &.is-won .puzzle-board {
+    border-color: $color-success;
+  }
+}
