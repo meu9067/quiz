@@ -168,7 +168,7 @@ export function initCatchGame() {
       return;
     }
 
-    setStatus(`Attrape ${goal} bonbons avec le sac — ${maxMisses} erreurs de charbon autorisées seulement !`);
+    setStatus(`Attrape ${goal} bonbons avec le boîte — ${maxMisses} erreurs de charbon autorisées seulement !`);
 
     if (startButton) {
       startButton.addEventListener('click', () => {
@@ -339,7 +339,7 @@ export function initCatchGame() {
     function onWin() {
       over = true;
       cancelAnimationFrame(rafId);
-      setStatus('Bravo, le sac est plein de bonbons !');
+      setStatus('Bravo, la boîte est pleine !');
       lockGame();
 
       SiteGameUI.revealWinForm('catch');
