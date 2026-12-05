@@ -20,6 +20,8 @@
   width: 100%;
   max-width: 900px;
   min-height: 420px;
+  padding-left: 0;
+  padding-right: 0;
   margin: $spacing auto;
   overflow: hidden;
   border-radius: $radius-lg;
@@ -27,7 +29,10 @@
   background-image: url('/images/fishing/sea.png');
   background-size: cover;
   background-position: bottom left;
-  cursor: crosshair;
+  // A red crosshair standing in for the mouse pointer while it's over the
+  // water — the real arrow cursor would be easy to lose against the
+  // background and doesn't read as "this is what you're fishing with".
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g stroke='%23e60012' stroke-width='2.5'><line x1='16' y1='1' x2='16' y2='31'/><line x1='1' y1='16' x2='31' y2='16'/></g><circle cx='16' cy='16' r='9' fill='none' stroke='%23e60012' stroke-width='2.5'/></svg>") 16 16, crosshair;
 
   @include below-tablet {
     min-height: 320px;
@@ -67,6 +72,8 @@
     // fish in place (its `left` keyframe value freezes) instead of letting
     // it keep sliding while this transition plays.
     animation-play-state: paused;
+    outline: 4px solid $color-success;
+    box-shadow: 0 0 10px $color-success;
     opacity: 0;
     transform: translateY(-50%) translateY(-140px) scale(0.5);
     transition: opacity 0.6s ease, transform 0.6s ease;
@@ -104,7 +111,7 @@
   left: 0;
   width: 2px;
   height: 24px;
-  background: rgba(255, 255, 255, 0.8);
+  background: #000;
   transform: translateX(-50%);
   // Animates between the resting depth and wherever the last cast reached
   // — see setDepth() in js/fishing-game.js, which sets this height inline.
@@ -114,18 +121,47 @@
 .fishing-hook__dot {
   position: absolute;
   top: 24px;
-  left: 0;
-  width: 18px;
-  height: 18px;
-  margin: -9px 0 0 -9px;
-  border-radius: 50%;
-  background: $color-white;
-  border: 3px solid $color-accent;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+  left: -3px;
+  width: 20px;
+  height: 26px;
+  margin: 0 0 0 -4px;
+  background: none;
+  border: none;
+  box-shadow: none;
   // Mirrors the line's height transition, so the hook glides down to the
   // bottom of the line on a cast and back up to it afterwards, instead of
   // jumping between depths.
   transition: top 0.25s ease;
+
+  // Drawn as a small "J" curve (shank + barb) rather than a plain ball, so
+  // it actually reads as a fish hook — the shank hangs straight down from
+  // the line, then curls back up into a point.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 6px;
+    width: 3px;
+    height: 16px;
+    background: $color-black;
+    border-radius: 2px;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border: 3px solid #000;
+    border-top-color: rgb(0, 0, 0);
+    border-left-color: rgb(0, 0, 0);
+    border-top-color: transparent;
+    border-left-color: transparent;
+    border-radius: 0 0 50% 50%;
+    transform: rotate(56deg) translate(0px,-5px);
+  }
 }
 
 // Tray overlaid on top of the water, filled in by js/fishing-game.js with a

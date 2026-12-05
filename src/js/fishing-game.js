@@ -41,6 +41,12 @@
 // Optional attributes on the container:
 //   data-fishing-max-mistakes   wrong catches allowed before losing (default 3)
 //   data-fishing-lanes          how many fish swim at once (default 4)
+//   data-fishing-goal           how many good fish need to be caught to win
+//                                (default: the number of good images declared
+//                                in data-fishing-images — set this lower than
+//                                that pool's size to let the page offer more
+//                                variety than the player actually has to
+//                                catch)
 //   data-fishing-storage-key    key used to remember a loss so a page refresh
 //                                can't be used to retry (defaults to
 //                                `fishing-<path>`, derived from the URL,
@@ -51,7 +57,7 @@
 //                                lives alongside every other field in the
 //                                site's one cookie.
 //
-// On a win (every valid image caught at least once), this shows
+// On a win (data-fishing-goal good fish caught), this shows
 // `#fishing-form-wrapper` (if present on the page) — the same way
 // js/drop-game.js and js/labyrinth-game.js gate their "claim your win" form.
 //
@@ -98,6 +104,12 @@ export function initFishingGame() {
       caught: false,
     }));
     const totalValid = pool.filter((item) => item.valid).length;
+    // How many good fish actually need to be caught to win — distinct from
+    // `totalValid` (the size of the "good fish" pool declared on the page),
+    // which can be larger so the same catch isn't guaranteed to show up
+    // every lap. Defaults to `totalValid` so pages that don't set this
+    // attribute keep the old "catch every declared good fish" behaviour.
+    const goal = parseInt(game.dataset.fishingGoal, 10) || totalValid;
 
     let caught = 0;
     let mistakes = 0;
@@ -119,7 +131,7 @@ export function initFishingGame() {
       return;
     }
 
-    setStatus(`Attrape les ${totalValid} bons poissons avec ta canne à pêche. Tu as droit à ${maxMistakes} erreurs seulement !`);
+    setStatus(`Attrape les ${goal} bons poissons avec ta canne à pêche. Tu as droit à ${maxMistakes} erreurs seulement !`);
 
     setDepth(REST_DEPTH);
 
@@ -133,7 +145,7 @@ export function initFishingGame() {
       assignRandomImage(el);
       randomizeSwim(el, index);
       el.addEventListener('animationiteration', () => {
-        if (!over) assignRandomImage(el);
+        if (!over) restartSwim(el);
       });
       lane.appendChild(el);
       return el;
@@ -153,15 +165,42 @@ export function initFishingGame() {
       el.dataset.valid = String(item.valid);
     }
 
-    // Replaces a just-caught fish with a fresh one swimming in from the
-    // right edge again, rather than resuming mid-lane from wherever the
-    // catch froze it — restarting its swim animation (so it jumps back to
-    // the keyframe's 0% position) before handing it a new random image.
-    function respawnFish(el) {
+    // Restarts a fish's swim animation from the right edge with a freshly
+    // randomized image and speed — used both when a fish loops back around
+    // and when one respawns after a catch (see respawnFish below).
+    //
+    // Changing --swim-duration on an element whose animation is still
+    // running (as a bare `randomizeSpeed(el)` call would, mid-flight) can
+    // leave some browsers' animation timing confused, visually freezing the
+    // fish right where it was — toggling `animation` off and back on forces
+    // a clean restart instead, so a new duration always takes effect from a
+    // known, stopped state.
+    //
+    // --swim-delay is reset to 0 here: randomizeSwim() below sets a
+    // negative delay only once, purely so fish don't all bunch up at the
+    // right edge the instant the page loads (each one starts already
+    // mid-swim). Leaving that same negative delay in place on every later
+    // restart would replay it each time, making the animation jump straight
+    // into the middle of its timeline instead of actually starting from the
+    // right edge — i.e. the fish visibly popping up mid-screen instead of
+    // swimming in from the side.
+    function restartSwim(el) {
       el.style.animation = 'none';
       void el.offsetWidth; // force reflow so re-enabling restarts the animation
       assignRandomImage(el);
+      randomizeSpeed(el);
+      el.style.setProperty('--swim-delay', '0s');
       el.style.animation = '';
+    }
+
+    // Replaces a just-caught fish with a fresh one swimming in from the
+    // right edge again, rather than resuming mid-lane from wherever the
+    // catch froze it — restarting its swim animation (so it jumps back to
+    // the keyframe's 0% position) before handing it a new random image and
+    // a freshly randomized speed, so the replacement doesn't keep swimming
+    // at the exact same pace as the fish it replaced.
+    function respawnFish(el) {
+      restartSwim(el);
     }
 
     // Drops a small thumbnail of a just-caught fish into the catches tray
@@ -177,12 +216,22 @@ export function initFishingGame() {
     }
 
     function randomizeSwim(el, index) {
-      const duration = (4 + Math.random() * 3).toFixed(2); // 4s–7s
       const delay = (-(Math.random() * 7)).toFixed(2); // negative = starts mid-swim
       const top = ((index + 0.5) / laneCount) * 100;
-      el.style.setProperty('--swim-duration', `${duration}s`);
+      randomizeSpeed(el);
       el.style.setProperty('--swim-delay', `${delay}s`);
       el.style.top = `${top.toFixed(1)}%`;
+    }
+
+    // Gives a fish a freshly randomized swim duration — a wide enough range
+    // (2.5s–8s) that slow and fast fish are clearly distinguishable from
+    // one another, not just a subtle variation. Called on creation, every
+    // time a fish loops back around, and whenever one respawns after a
+    // catch, so speeds keep shuffling throughout the game instead of each
+    // fish being locked into whatever pace it started at.
+    function randomizeSpeed(el) {
+      const duration = (2.5 + Math.random() * 5.5).toFixed(2); // 2.5s–8s
+      el.style.setProperty('--swim-duration', `${duration}s`);
     }
 
     function onFieldPointerMove(event) {
@@ -201,14 +250,34 @@ export function initFishingGame() {
       moveHookTo(x);
       setDepth(y);
 
-      const target = findClosestFish(fieldRect, x, y);
       busy = true;
       setTimeout(() => {
         busy = false;
+        // Hit-test against where the hook is actually drawn (its barb tip,
+        // the bottommost point of `.fishing-hook__dot`), not the raw click
+        // coordinates — the hook's shape isn't a dot centered on the click
+        // anymore, so using the click position directly caused catches to
+        // land short of or past the visible hook.
+        const liveFieldRect = field.getBoundingClientRect();
+        const hookPoint = getHookTipPosition(liveFieldRect);
+        const target = findClosestFish(liveFieldRect, hookPoint.x, hookPoint.y);
         if (target) resolveCatch(target);
         else setStatus(`Raté ! Essaie encore.`);
         setDepth(REST_DEPTH);
       }, REEL_DELAY_MS);
+    }
+
+    // The hook's hit-test point: the center/bottom of its actual rendered
+    // shape (`.fishing-hook__dot`'s barb), in field-relative coordinates —
+    // kept in sync with CSS tweaks to that shape automatically, since it's
+    // read straight from the live layout rather than assumed from the
+    // cast's raw x/y.
+    function getHookTipPosition(fieldRect) {
+      const dotRect = hookDot.getBoundingClientRect();
+      return {
+        x: dotRect.left + dotRect.width / 2 - fieldRect.left,
+        y: dotRect.bottom - fieldRect.top,
+      };
     }
 
     function moveHookTo(x) {
@@ -268,7 +337,7 @@ export function initFishingGame() {
       if (item.valid) {
         item.caught = true;
         caught += 1;
-        setStatus(`Attrapé ! ${caught} / ${totalValid} bons poissons trouvés.`);
+        setStatus(`Attrapé ! ${caught} / ${goal} bons poissons trouvés.`);
         addCatchThumbnail(item);
 
         // Freeze the fish in place (its swim animation pauses, via the
@@ -279,7 +348,7 @@ export function initFishingGame() {
         el.classList.add('is-correct');
         setTimeout(() => {
           el.classList.remove('is-correct');
-          if (caught >= totalValid) {
+          if (caught >= goal) {
             onWin();
           } else {
             respawnFish(el);
@@ -299,7 +368,7 @@ export function initFishingGame() {
 
     function onWin() {
       over = true;
-      setStatus(`Bravo, tu as attrapé les ${totalValid} bons poissons ! 🎉`);
+      setStatus(`Bravo, tu as attrapé les ${goal} bons poissons ! 🎉`);
       lockFish();
       SiteGameUI.revealWinForm('fishing');
       game.dispatchEvent(new CustomEvent('fishing-game:won', { bubbles: true }));

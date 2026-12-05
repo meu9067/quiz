@@ -289,8 +289,8 @@ const games = {
 		successMessage: 'Bien pêché — ta victoire a été enregistrée !',
 	}),
 
-	puzzleClaim: (page, victoryAward) => claimForm(page, victoryAward, {
-		successMessage: 'Bien reconstitué — ta victoire a été enregistrée !',
+	catchClaim: (page, victoryAward) => claimForm(page, victoryAward, {
+		successMessage: 'Bien attrapé — ta victoire a été enregistrée !',
 	}),
 
 	// Multiple-choice quiz, shown 3 at a time (see multiRadioQuiz() above and
@@ -402,7 +402,7 @@ const days = {
 	dayLabyrinth1120: {day: '11-20', award: 'H', game: 'labyrinthClaim'},
 	dayPictureQuiz1121: {day: '11-21', award: 'I', game: 'pictureQuizClaim'},
 	dayFishing1122: {day: '11-22', award: 'K', game: 'fishingClaim'},
-	dayPuzzle1123: {day: '11-23', award: 'L', game: 'puzzleClaim'},
+	dayCatch1128: {day: '11-28', award: 'N', game: 'catchClaim', introText: '<p>Des bonbons tombent du ciel... mais attention, du charbon aussi !</p><p>Fais glisser le sac de Papi de gauche à droite pour attraper 15 bonbons. Si tu attrapes du charbon plus de trois fois, c\'est perdu !</p>'},
 	day1130: {day: '11-30', award: 'Q', game: 'multipleChoiceQuiz'},
 
 	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz', introText: '<p>Aujourd’hui on va parler d’un saint homme que Papi admirait énormément. </p> <p> Il fait partie de ce que l’on peut appeler les “7 guides spirituels de Papi” et aujourd’hui c’est justement sa fête ! Quand tu auras deviné de qui il s’agit,  demande à tes parents de te raconter ce qu’ils savent de lui et ses points communs avec Papifou.</p>'},
@@ -410,7 +410,7 @@ const days = {
 	day1203: {day: '12-03', award: 'M', game: 'memoryClaim', introText:'<p>Maintenant qu’on connaît un peu plus encore le bonhomme, il nous reste à rassembler toutes les petites choses qui nous font penser à lui.</p><p>Sauras-tu retrouver les paires qui vont ensemble ?</p>'},
 	day1204: {day: '12-04', award: 'C', game: 'hangmanClaim', introText:'<h1 style="font-size:2rem">“LATIFAAAAA !!!!!!!.....”</h1>'},
 	day1205: {day: '12-05', award: 'I', game: 'dropClaim', introText:'<p>Papifou a toujours eu une énergie incroyable. Rien ne l\'arrêtait, que ce soit pour construire des terrasses à Ifourir, pour monter des sommets de 4000 mètres ou pour aller au bout de ce qu\'il avait en tête.</p><p>Montre donc à notre cher Hamilton que toi aussi tu as hérité de cette force de vie ! Clique plusieurs fois sans t\'arrêter sur lui pour l\'amener à la victoire, et ne le lâche surtout pas !</p>'},
-	day1206: {day: '12-06', award: 'F', game: 'planetQuiz'},
+	day1206: {day: '12-06', award: 'F', game: 'catchClaim', introText:'<p class="small">Papifou est né à Lille et a grandi dans le Nord de la France. Et pour les gens du Nord, aujourd\'hui le 6 décembre est un jour important, celui de la Fête de St Nicolas !</p><p class="small">Quand Papifou était petit, il se souvenait que cette fête était très importante pour tous les petits enfants. Saint Nicolas était un peu leur Père Noël à eux, qui arrivait très en avance. Il récompensait les enfants sages avec des bonbons, alors que le Père Fouettard lui, venait fouetter les enfants pas sages et leur laissait plutôt des morceaux de charbon !</p><p class="small">Pensez-vous que c\'est pour cette raison que Tonton Nicolas aime autant les bonbons ??? ;)</p><p class="small">À ton tour de prouver que tu as été sage cette année et ramasse le plus de bonbons possibles dans la boîte pour accéder à la lettre du jour !</p>'},
 	day1207: {day: '12-07', award: 'A', game: 'flappyClaim', introText:'<p>Papifou se déplaçait rarement sans un sac à dos. Une vieille habitude de montagnard...</p><p>Sauf que dans le sac de Papifou, il n’y avait pas qu’un KWAY pour la pluie et une barre de céréales... Sauras-tu retrouver ce que Papi emportait toujours avec lui quand il voyageait ?</p>'},
 	day1208: {day: '12-08', award: 'A', game: 'craneClaim'},
 	day1209: {day: '12-09', award: 'S', game: 'pictureQuizClaim'},
@@ -444,7 +444,7 @@ const GAME_LABELS = {
 	craneClaim: 'Jeu de la grue',
 	labyrinthClaim: 'Jeu du labyrinthe',
 	fishingClaim: 'Jeu de la pêche',
-	puzzleClaim: 'Jeu du puzzle',
+	catchClaim: 'Jeu du sac à bonbons',
 	multipleChoiceQuiz: 'Quiz à choix multiples',
 };
 

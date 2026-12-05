@@ -1,0 +1,100 @@
+// "Catch what falls" game: viewport field, a horizontally-sliding bag, and
+// procedurally spawned candies/charcoal — all built/positioned by
+// js/catch-game.js, not markup.
+@use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
+
+.catch-field {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 75vh;
+  margin: $spacing auto;
+  overflow: hidden;
+  border: 1px dashed $color-gray-border;
+  border-radius: $radius-lg;
+  background: url('/images/candies/background.png');
+  background-size: cover;
+  touch-action: none;
+  cursor: pointer;
+
+  @include below-tablet {
+    margin: $spacing-small auto;
+  }
+
+  &.is-playing {
+    border-style: solid;
+  }
+
+  &.is-locked {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  .btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    background: $color-amber;
+  }
+}
+
+.catch-bag {
+  position: absolute;
+  bottom: 0;
+  z-index: 2;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  // A quick shake when a piece of charcoal is caught by mistake — reuses
+  // the shared shakeX keyframes (see scss/abstracts/_animations.scss), the
+  // same one js/drop-game.js's wrong-drop flash uses.
+  &.is-wrong {
+    animation: shakeX 0.4s ease;
+  }
+
+  // A brief white glow around the bag itself the instant a candy is
+  // caught — scoped to the bag (via a pseudo-element sized a little bigger
+  // than it, not the whole field) so the feedback stays right where the
+  // catch happened instead of flashing the entire screen.
+
+
+
+  &.is-correct-flash {
+    animation: tada 0.4s ease;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+}
+
+.catch-item {
+  position: absolute;
+  z-index: 10;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+[data-catch-status] {
+  margin: $spacing 0 0;
+  text-align: center;
+  font-weight: 700;
+
+  @include below-tablet {
+    margin: $spacing-small 0 0;
+  }
+}
+@keyframes tada {
+  0% {transform: scale(1);}
+  10%, 20% {transform: scale(0.9) rotate(-3deg);}
+  30%, 50%, 70%, 90% {transform: scale(1.1) rotate(3deg);}
+  40%, 60%, 80% {transform: scale(1.1) rotate(-3deg);}
+  100% {transform: scale(1) rotate(0);}
+}
