@@ -66,12 +66,13 @@ export function initCatchGame() {
     SiteGameUI.goToDefeat();
   }
 
-  const FALL_SPEED = 160; // px/s
+  const FALL_SPEED_MIN = 250; // px/s
+  const FALL_SPEED_MAX = 560; // px/s
   const SPAWN_INTERVAL = 700; // ms between spawns
   const CANDY_CHANCE = 0.65; // the rest fall as charcoal
   const ITEM_MAX_SIZE = 50; // px — longer side of each falling item's box
-  const BAG_MAX_SIZE = 110; // px — longer side of the bag's box
-  const BAG_CATCH_MARGIN = -30; // px — lets an item be caught this far above the bag image's own top edge, so it visually "enters" the bag's opening instead of needing to reach its drawn top
+  const BAG_MAX_SIZE = 120; // px — longer side of the bag's box
+  const BAG_CATCH_MARGIN = -35; // px — lets an item be caught this far above the bag image's own top edge, so it visually "enters" the bag's opening instead of needing to reach its drawn top
   const ROTATION_SPEED_MIN = 10; // deg/s
   const ROTATION_SPEED_MAX = 200; // deg/s
 
@@ -258,14 +259,16 @@ export function initCatchGame() {
       el.style.left = `${x}px`;
       el.style.top = '0px';
 
-      // A random spin speed and direction per item — picked once here so
-      // each falling piece keeps its own constant spin throughout its fall,
-      // rather than every item rotating in lockstep.
+      // A random spin speed and direction, and a random fall speed, per
+      // item — picked once here so each falling piece keeps its own
+      // constant spin and pace throughout its fall, rather than every item
+      // moving in lockstep.
       const rotationSpeed =
         (ROTATION_SPEED_MIN + Math.random() * (ROTATION_SPEED_MAX - ROTATION_SPEED_MIN)) *
         (Math.random() < 0.5 ? -1 : 1);
+      const fallSpeed = FALL_SPEED_MIN + Math.random() * (FALL_SPEED_MAX - FALL_SPEED_MIN);
 
-      items.push({ x, y: 0, width: size.width, height: size.height, el, valid, rotation: 0, rotationSpeed });
+      items.push({ x, y: 0, width: size.width, height: size.height, el, valid, rotation: 0, rotationSpeed, fallSpeed });
     }
 
     function updateItems(dt) {
@@ -278,7 +281,7 @@ export function initCatchGame() {
       const bagTop = fieldHeight - (bag.offsetHeight || bagSize.height) - BAG_CATCH_MARGIN;
 
       items = items.filter((item) => {
-        item.y += FALL_SPEED * dt;
+        item.y += item.fallSpeed * dt;
         item.rotation += item.rotationSpeed * dt;
         item.el.style.top = `${item.y}px`;
         item.el.style.transform = `rotate(${item.rotation}deg)`;

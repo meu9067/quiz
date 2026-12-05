@@ -86,3 +86,22 @@ test('every fish is drawn from the declared pool and starts unlocked', async () 
   assert.ok(fish.every((el) => el.classList.contains('is-locked') === false));
   assert.ok(fish.every((el) => ['good-1', 'bad-1'].includes(el.dataset.key)));
 });
+
+test('the status line always shows how many fish are still missing and how many mistakes have been made', async () => {
+  const markup = fishingMarkup({ storageKey: 'fishing-status-counts' });
+  const html = `<!DOCTYPE html><html><body>${markup}</body></html>`;
+  const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://localhost/' });
+  await new Promise((resolve) => {
+    dom.window.document.addEventListener('DOMContentLoaded', () => resolve(), { once: true });
+  });
+
+  global.window = dom.window;
+  global.document = dom.window.document;
+  global.location = dom.window.location;
+  global.CustomEvent = dom.window.CustomEvent;
+  const { initFishingGame } = await import(`../src/js/fishing-game.js?t=${Date.now()}-${Math.random()}`);
+  initFishingGame();
+
+  const status = dom.window.document.querySelector('[data-fishing-status]');
+  assert.match(status.textContent, /Il manque 1 poisson, tu as fait 0 erreur sur 3\./);
+});

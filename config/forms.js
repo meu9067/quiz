@@ -390,18 +390,8 @@ const games = {
 // Add a day by adding an entry here; add, remove or swap its quiz/claim
 // wording by editing `games`, never here.
 const days = {
-	dayQuiz1106: {day: '11-06', award: 'C', game: 'imageQuiz'},
-	dayQuiz1107: {day: '11-07', award: 'A', game: 'additionQuiz', introText: 'Lorem ipsum anak diret'},
-	dayQuiz1108: {day: '11-08', award: 'B', game: 'marsQuiz'},
-	dayMemory1109: {day: '11-09', award: 'D', game: 'memoryClaim'},
-	dayHangman1110: {day: '11-10', award: 'E', },
-	dayDrop1111: {day: '11-11', award: 'D', game: 'dropClaim'},
-	dayFlappy1112: {day: '11-12', award: 'F'},
-	dayFlappy1119: {day: '11-19', award: 'F', game: 'flappyClaim'},
-	dayFlappy1113: {day: '11-13', award: 'G', game: 'craneClaim'},
-	dayLabyrinth1120: {day: '11-20', award: 'H', game: 'labyrinthClaim'},
-	dayPictureQuiz1121: {day: '11-21', award: 'I', game: 'pictureQuizClaim'},
-	dayFishing1122: {day: '11-22', award: 'K', game: 'fishingClaim'},
+	dayFishing1122: {day: '11-22', award: 'K', game: 'fishingClaim', introText: '<p>Aujourd\'hui est un jour important puisqu\'on se retrouve tous dans une grande maison pour rendre hommage à notre Papifou.</p>\n' +
+			'<p>Et un des 3 messages TRÈS IMPORTANTS laissés par votre grand-père avant de partir et qu\'il ne faudra jamais oublier (et noter dans son carnet) était :</p><p>RESTEZ TOUJOURS SOUDÉS</p><p>Il était très clair là-dessus. Alors on va tâcher de tout faire pour se retrouver le plus souvent possible, avec Granny, les tontons et tatas et les cousins qu\'on adore. OK ?!</p><p>Et en attendant cette réunion de famille qui commence, le jeu d\'aujourd\'hui sera donc... d\'aller à la pêche aux Bonte !</p>'},
 	dayCatch1128: {day: '11-28', award: 'N', game: 'catchClaim', introText: '<p>Des bonbons tombent du ciel... mais attention, du charbon aussi !</p><p>Fais glisser le sac de Papi de gauche à droite pour attraper 15 bonbons. Si tu attrapes du charbon plus de trois fois, c\'est perdu !</p>'},
 	day1130: {day: '11-30', award: 'Q', game: 'multipleChoiceQuiz'},
 

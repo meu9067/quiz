@@ -13,6 +13,17 @@
     text-align: center;
     margin-bottom: $spacing-small;
   }
+
+  .fishing-status__message {
+    display: inline-block;
+  }
+
+  .fishing-status__score {
+    display: inline-block;
+    font-size: $font-size-sm;
+    font-weight: 700;
+    color: $color-danger;
+  }
 }
 
 .fishing-field {
@@ -115,7 +126,7 @@
   transform: translateX(-50%);
   // Animates between the resting depth and wherever the last cast reached
   // — see setDepth() in js/fishing-game.js, which sets this height inline.
-  transition: height 0.25s ease;
+  transition: height 0.15s ease;
 }
 
 .fishing-hook__dot {
@@ -131,7 +142,7 @@
   // Mirrors the line's height transition, so the hook glides down to the
   // bottom of the line on a cast and back up to it afterwards, instead of
   // jumping between depths.
-  transition: top 0.25s ease;
+  transition: top 0.15s ease;
 
   // Drawn as a small "J" curve (shank + barb) rather than a plain ball, so
   // it actually reads as a fish hook — the shank hangs straight down from
@@ -182,8 +193,8 @@
 .fishing-catch {
   width: 44px;
   height: 44px;
-  object-fit: contain;
-  padding: 3px;
+  object-fit: cover;
+  padding: 2px;
   border-radius: $radius-md;
   background: rgba(255, 255, 255, 0.85);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);

@@ -31,7 +31,11 @@
 //                               hook's current depth on every cast
 //     data-fishing-hook-dot     the hook itself, sitting at the bottom of
 //                               the line
-//   data-fishing-status       status text (progress / success / fail / win / lose)
+//   data-fishing-status       status text — always shows how many good fish
+//                             are still missing and how many mistakes have
+//                             been made so far (out of the configured
+//                             max), on top of whatever just happened
+//                             (progress / success / fail / win / lose)
 //   data-fishing-images (hidden, holds the candidate pool, one <img> each):
 //     data-key             unique id for this image (reused across however
 //                           many lanes show it over the course of the game)
@@ -71,7 +75,7 @@ import { SitePageFade } from './site-page-fade.js';
 
 const CATCH_PADDING = 10; // px — extra forgiveness around a fish's actual image box
 const REST_DEPTH = 24; // px — how far the line hangs below the surface at rest
-const REEL_DELAY_MS = 300; // how long the line stays cast before reeling back up
+const REEL_DELAY_MS = 150; // how long the line stays cast before reeling back up
 const CATCH_CLIMB_MS = 650; // how long a caught fish stops and climbs out of the water
 
 export function initFishingGame() {
@@ -131,7 +135,7 @@ export function initFishingGame() {
       return;
     }
 
-    setStatus(`Attrape les ${goal} bons poissons avec ta canne à pêche. Tu as droit à ${maxMistakes} erreurs seulement !`);
+    setStatus(`Attrape les ${goal} bons poissons avec ta canne à pêche.`);
 
     setDepth(REST_DEPTH);
 
@@ -337,7 +341,7 @@ export function initFishingGame() {
       if (item.valid) {
         item.caught = true;
         caught += 1;
-        setStatus(`Attrapé ! ${caught} / ${goal} bons poissons trouvés.`);
+        setStatus(`Attrapé !`);
         addCatchThumbnail(item);
 
         // Freeze the fish in place (its swim animation pauses, via the
@@ -358,7 +362,7 @@ export function initFishingGame() {
         mistakes += 1;
         el.classList.add('is-wrong');
         setTimeout(() => el.classList.remove('is-wrong'), 400);
-        setStatus(`Ce n'est pas un bon poisson ! ${Math.max(maxMistakes - mistakes, 0)} erreur(s) restante(s).`);
+        setStatus(`Ce n'est pas un bon poisson !`);
 
         if (mistakes >= maxMistakes) {
           onLose();
@@ -376,7 +380,7 @@ export function initFishingGame() {
 
     function onLose() {
       over = true;
-      setStatus(`Perdu ! Tu as fait ${mistakes} erreurs.`);
+      setStatus(`Perdu !`);
       lockFish();
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
@@ -391,8 +395,26 @@ export function initFishingGame() {
       fish.forEach((el) => el.classList.add('is-locked'));
     }
 
+    // Renders the status as two lines: the message describing whatever
+    // just happened, and below it the running score (how many good fish
+    // are still missing and how many mistakes have been made so far) —
+    // kept visible at all times rather than folded into the same sentence
+    // as the message above it.
     function setStatus(message) {
-      if (status) status.textContent = message;
+      if (!status) return;
+      const remaining = Math.max(goal - caught, 0);
+      const scoreLine = `Il manque ${remaining} poisson${remaining > 1 ? 's' : ''}, tu as fait ${mistakes} erreur${mistakes > 1 ? 's' : ''} sur ${maxMistakes}.`;
+      status.innerHTML = '';
+
+      const messageLine = document.createElement('span');
+      messageLine.className = 'fishing-status__message';
+      messageLine.textContent = message;
+
+      const scoreEl = document.createElement('span');
+      scoreEl.className = 'fishing-status__score';
+      scoreEl.textContent = scoreLine;
+
+      status.append(messageLine, document.createElement('br'), scoreEl);
     }
   });
 }
