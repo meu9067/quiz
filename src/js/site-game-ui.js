@@ -17,7 +17,20 @@
 //   SiteGameUI.goToDefeat()         on a loss, or when a page is visited
 //                                   again after the game on it was already
 //                                   lost.
+//
+// The standalone showcase copies of each game under views/pages/games/ (one
+// per distinct game, see views/pages/games.hbs) opt out of all of the above
+// via `data-game-preview="true"` on the game's container — see isPreview()
+// below. A preview instance never checks or records a cookie-backed loss
+// (so it can always be replayed) and, instead of revealing a wrapped claim
+// form or going to /victory /defeat, goes straight to the shared
+// views/pages/game-end.hbs page with `?result=victory` or `?result=defeat`
+// via goToGameEnd() — that page offers "play again" (back to this same
+// game) and "back to all games" links instead of claiming a day's letter.
 export const SiteGameUI = {
+  isPreview(game) {
+    return !!(game && game.dataset.gamePreview === 'true');
+  },
   revealWinForm(gameName) {
     const formWrapper = document.getElementById(`${gameName}-form-wrapper`);
     if (formWrapper) {
@@ -33,5 +46,12 @@ export const SiteGameUI = {
   },
   goToDefeat() {
     window.location.href = '/defeat';
+  },
+  // `result` is "victory" or "defeat". `from` (the page to replay, e.g.
+  // "/game/hangman") defaults to the current page, so a game only needs to
+  // call this without arguments beyond `result`.
+  goToGameEnd(result, from = window.location.pathname) {
+    const params = new URLSearchParams({ result, from });
+    window.location.href = `/game-end?${params.toString()}`;
   },
 };

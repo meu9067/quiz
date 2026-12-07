@@ -1,0 +1,17 @@
+<section>
+  <h1>Tous les jeux</h1>
+  <p>Une page par jeu différent utilisé dans les pages des jours — les nouveaux jeux apparaissent ici automatiquement, rien à ajouter à la main.</p>
+  {{#if games.length}}
+    <ul id="games-list" class="days-list">
+      {{#each games}}
+        <li>
+          <a href="/game/{{this.slug}}">
+            <span>{{this.label}}</span>
+          </a>
+        </li>
+      {{/each}}
+    </ul>
+  {{else}}
+    <p>Aucun jeu pour l'instant.</p>
+  {{/if}}
+</section>

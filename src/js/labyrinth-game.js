@@ -282,13 +282,18 @@ export function initLabyrinthGame() {
     if (!field || !dot) return;
 
     const storageKey = game.dataset.labyrinthStorageKey || `labyrinth-${location.pathname}`;
-    const maze = readMazeConfig(game.dataset, storageKey);
+    let maze = readMazeConfig(game.dataset, storageKey);
     // The field's own aspect ratio comes from the maze config (not fixed in
     // CSS) — so this file never needs editing to show a differently-sized
     // maze, only the page's data-labyrinth-* attributes do.
     field.style.aspectRatio = `${maze.width} / ${maze.height}`;
 
-    if (SiteCookie.getGame(storageKey)) {
+    // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
+    // this game skips the cookie-backed loss entirely and goes to
+    // /game-end instead of /defeat or revealing a wrapped claim form.
+    const preview = SiteGameUI.isPreview(game);
+
+    if (!preview && SiteCookie.getGame(storageKey)) {
       game.classList.add('is-lost');
       if (status) status.textContent = 'Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.';
       if (alert) {
@@ -326,7 +331,7 @@ export function initLabyrinthGame() {
 
     placeDot(maze.start);
 
-    const sampler = createMazeSampler(maze, field);
+    let sampler = createMazeSampler(maze, field);
     if (goal) {
       const screen = toScreen(maze.goal);
       goal.style.left = `${screen.x}px`;
@@ -334,6 +339,73 @@ export function initLabyrinthGame() {
     }
     if (status) {
       status.textContent = `Tu as droit à ${maxAttempts} essais.`;
+    }
+
+    // Preview-only controls (columns, rows, shape, and a "reload" button) —
+    // see views/pages/games/labyrinth.hbs. Day pages (views/pages/days/)
+    // never render `[data-labyrinth-controls]`, so `controls` is null there
+    // and none of this runs — their maze config stays exactly whatever
+    // data-labyrinth-* attributes the day's own template sets.
+    const controls = preview ? game.querySelector('[data-labyrinth-controls]') : null;
+    if (controls) {
+      const colsInput = controls.querySelector('[data-labyrinth-cols-input]');
+      const rowsInput = controls.querySelector('[data-labyrinth-rows-input]');
+      const shapeInput = controls.querySelector('[data-labyrinth-shape-input]');
+      const reloadButton = controls.querySelector('[data-labyrinth-reload]');
+
+      // Prefill the controls with whatever this maze actually started with,
+      // so they reflect the current layout before the first reload.
+      if (colsInput) colsInput.value = String(readNumber(game.dataset, 'labyrinthCols', DEFAULT_COLS));
+      if (rowsInput) rowsInput.value = String(readNumber(game.dataset, 'labyrinthRows', DEFAULT_ROWS));
+      if (shapeInput) shapeInput.value = game.dataset.labyrinthShape === 'triangle' ? 'triangle' : 'rectangle';
+
+      reloadButton?.addEventListener('click', () => {
+        // Clamped to sane bounds — an empty or wildly out-of-range input
+        // shouldn't be able to generate a degenerate (or absurdly huge)
+        // maze.
+        if (colsInput) {
+          game.dataset.labyrinthCols = String(Math.min(40, Math.max(4, parseInt(colsInput.value, 10) || DEFAULT_COLS)));
+        }
+        if (rowsInput) {
+          game.dataset.labyrinthRows = String(Math.min(40, Math.max(4, parseInt(rowsInput.value, 10) || DEFAULT_ROWS)));
+        }
+        if (shapeInput) game.dataset.labyrinthShape = shapeInput.value;
+        // A reload always carves a brand-new layout, even if the size/shape
+        // selected is unchanged — that's the whole point of the button.
+        game.dataset.labyrinthSeed = 'random';
+        reloadMaze();
+      });
+    }
+
+    // Regenerates the maze from the container's current data-labyrinth-*
+    // attributes (just updated by the controls above) and resets the run —
+    // used only by the reload button, never called on day pages.
+    function reloadMaze() {
+      maze = readMazeConfig(game.dataset, storageKey);
+      field.style.aspectRatio = `${maze.width} / ${maze.height}`;
+
+      const oldCanvas = field.querySelector('.labyrinth-canvas');
+      if (oldCanvas) oldCanvas.remove();
+      sampler = createMazeSampler(maze, field);
+
+      misses = 0;
+      finished = false;
+      dragging = false;
+      game.classList.remove('is-lost', 'is-won', 'is-hit', 'is-dragging');
+      if (alert) alert.hidden = true;
+      if (status) status.textContent = `Tu as droit à ${maxAttempts} essais.`;
+
+      placeDot(maze.start);
+      if (goal) {
+        const screen = toScreen(maze.goal);
+        goal.style.left = `${screen.x}px`;
+        goal.style.top = `${screen.y}px`;
+      }
+
+      if (startButton) {
+        startButton.hidden = false;
+        field.classList.remove('started');
+      }
     }
 
     function recordLoss() {
@@ -345,9 +417,15 @@ export function initLabyrinthGame() {
         alert.classList.add('is-lost');
         alert.hidden = false;
       }
+      game.dispatchEvent(new CustomEvent('labyrinth-game:lost', { bubbles: true }));
+
+      if (preview) {
+        SiteGameUI.goToGameEnd('defeat');
+        return;
+      }
+
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
-      game.dispatchEvent(new CustomEvent('labyrinth-game:lost', { bubbles: true }));
       SiteGameUI.goToDefeat();
     }
 
@@ -419,7 +497,11 @@ export function initLabyrinthGame() {
         alert.classList.add('is-won');
         alert.textContent = 'Gagné ! Tu as atteint la sortie.';
       }
-      SiteGameUI.revealWinForm('labyrinth');
+      if (preview) {
+        SiteGameUI.goToGameEnd('victory');
+      } else {
+        SiteGameUI.revealWinForm('labyrinth');
+      }
       game.dispatchEvent(new CustomEvent('labyrinth-game:won', { bubbles: true }));
     }
 

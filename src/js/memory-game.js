@@ -124,7 +124,11 @@ export function initMemoryGame() {
     function onWin() {
       setStatus(`<div>Tu as trouvé les ${pairCount} paires ! 🎉</div>`);
 
-      SiteGameUI.revealWinForm('memory');
+      if (SiteGameUI.isPreview(game)) {
+        SiteGameUI.goToGameEnd('victory');
+      } else {
+        SiteGameUI.revealWinForm('memory');
+      }
 
       game.dispatchEvent(new CustomEvent('memory-game:won', { bubbles: true }));
     }

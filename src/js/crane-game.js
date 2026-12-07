@@ -166,7 +166,11 @@ export async function initCraneGame() {
     if (!field || !carriage || !held || !stack || !button) return;
 
     const storageKey = game.dataset.craneStorageKey || `crane-${location.pathname}`;
-    if (SiteCookie.getGame(storageKey)) {
+    // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
+    // this game skips the cookie-backed loss entirely and goes to
+    // /game-end instead of /defeat or revealing a wrapped claim form.
+    const preview = SiteGameUI.isPreview(game);
+    if (!preview && SiteCookie.getGame(storageKey)) {
       button.disabled = true;
       game.classList.add('is-lost');
       if (status) status.textContent = 'Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.';
@@ -331,10 +335,14 @@ export async function initCraneGame() {
               alert.classList.add('is-lost');
               alert.hidden = false;
             }
-            SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
-            SitePageFade.fadeOut();
             game.dispatchEvent(new CustomEvent('crane-game:lost', { bubbles: true }));
-            SiteGameUI.goToDefeat();
+            if (preview) {
+              SiteGameUI.goToGameEnd('defeat');
+            } else {
+              SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
+              SitePageFade.fadeOut();
+              SiteGameUI.goToDefeat();
+            }
           }
           return;
         }
@@ -354,7 +362,11 @@ export async function initCraneGame() {
             alert.classList.add('is-won');
             alert.hidden = false;
           }
-          SiteGameUI.revealWinForm('crane');
+          if (preview) {
+            SiteGameUI.goToGameEnd('victory');
+          } else {
+            SiteGameUI.revealWinForm('crane');
+          }
           game.dispatchEvent(new CustomEvent('crane-game:won', { bubbles: true }));
           return;
         }

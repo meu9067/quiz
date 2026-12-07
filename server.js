@@ -72,6 +72,7 @@ const VIEWS_DIR = path.join(__dirname, 'views');
 const PAGES_DIR = path.join(VIEWS_DIR, 'pages');
 const PARTIALS_DIR = path.join(VIEWS_DIR, 'partials');
 const DAYS_DIR = path.join(PAGES_DIR, 'days');
+const GAMES_DIR = path.join(PAGES_DIR, 'games');
 
 // --- Handlebars setup ---
 app.engine(
@@ -150,6 +151,8 @@ const PAGE_TITLES = {
   signup: 'Inscription',
   quiz: 'Quiz',
   days: 'Tous les jours',
+  games: 'Tous les jeux',
+  'game-end': 'Fin de partie',
   victory: 'Victoire',
   defeat: 'Défaite',
 };
@@ -190,6 +193,36 @@ function getDayPageNames() {
     .map((entry) => path.basename(entry.name, '.hbs'));
 }
 
+// --- One page per distinct game, under views/pages/games ---
+// Several days reuse the same browser game (e.g. hangman appears on
+// several different days with different words), so rather than listing
+// every day again, views/pages/games holds one standalone copy of each
+// *different* game — see views/pages/games/*.hbs. Routed to /game/<name>
+// the same way views/pages are routed.
+const GAME_TITLES = {
+  fishing: 'Jeu de la pêche',
+  memory: 'Jeu de mémoire',
+  hangman: 'Jeu du pendu',
+  flappy: 'Jeu Flappy',
+  catch: 'Jeu du sac à bonbons',
+  drop: 'Jeu du tri (Drop)',
+  crane: 'Jeu de la grue',
+  'picture-quiz': 'Quiz photo (grille)',
+  labyrinth: 'Jeu du labyrinthe',
+};
+
+function gameTitle(name) {
+  return GAME_TITLES[name] || name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+function getGamePageNames() {
+  fs.mkdirSync(GAMES_DIR, { recursive: true });
+  return fs
+    .readdirSync(GAMES_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.hbs'))
+    .map((entry) => path.basename(entry.name, '.hbs'));
+}
+
 // Make sure today's real page file exists before routes are registered.
 ensureDayPageExists(formatDateSlug(getCurrentDate()));
 
@@ -197,6 +230,10 @@ ensureDayPageExists(formatDateSlug(getCurrentDate()));
 // routes below and to list them on the "days" page, so that page never
 // needs to be updated by hand as new days are added.
 const dayPageNames = getDayPageNames().sort();
+
+// All game pages that exist on disk, sorted. Used both to register /game/*
+// routes below and to list them on the "games" page.
+const gamePageNames = getGamePageNames().sort();
 
 pageNames.forEach((name) => {
   const routePath = name === 'home' ? '/' : `/${name}`;
@@ -215,6 +252,10 @@ pageNames.forEach((name) => {
         // a scratch/test page) — keeps the listing from crashing on those.
         label: formsConfig.dayLabels[slug] || 'Page libre',
       })), // all day pages that exist on disk, so this list stays in sync automatically
+      games: gamePageNames.map((slug) => ({
+        slug,
+        label: gameTitle(slug),
+      })), // all game pages that exist on disk, so the "games" list stays in sync automatically
       // home-name is the "no name yet" variant of home — it reuses the
       // same nameForm rather than needing its own entry in
       // config/forms.js.
@@ -229,6 +270,12 @@ pageNames.forEach((name) => {
       // every other page, which simply has no `value`/`award` to render.
       value: req.query.value || '',
       award: req.query.award || '',
+      // The game-end page (for the standalone games/ showcase copies, see
+      // SiteGameUI.goToGameEnd() in src/js/site-game-ui.js) reads these to
+      // show "victory" or "defeat" and to send "Rejouer" back to the game
+      // that redirected here. Harmless on every other page.
+      result: req.query.result || '',
+      from: req.query.from || '/games',
     });
   });
 
@@ -287,6 +334,17 @@ app.get('/day/:date', (req, res) => {
   });
 });
 
+// --- One page per distinct game, under views/pages/games ---
+gamePageNames.forEach((name) => {
+  app.get(`/game/${name}`, (req, res) => {
+    res.render(`pages/games/${name}`, {
+      title: gameTitle(name),
+      pageName: 'game',
+      pages: pageNames,
+    });
+  });
+});
+
 // --- 404 handler ---
 app.use((req, res) => {
   res.status(404).render('pages/404', {
@@ -302,4 +360,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, pageNames, dayPageNames, getCurrentDate, formatDateSlug };
+module.exports = { app, pageNames, dayPageNames, gamePageNames, getCurrentDate, formatDateSlug };

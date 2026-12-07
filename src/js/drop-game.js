@@ -55,10 +55,6 @@ import { SitePageFade } from './site-page-fade.js';
 export function initDropGame() {
   const games = document.querySelectorAll('[data-js="drop-game"]');
 
-  function goToDefeat() {
-    SiteGameUI.goToDefeat();
-  }
-
   games.forEach((game) => {
     const field = game.querySelector('[data-drop-field]');
     const target = game.querySelector('[data-drop-target]');
@@ -69,6 +65,10 @@ export function initDropGame() {
     const maxMistakes = parseInt(game.dataset.dropMaxMistakes, 10) || 3;
     const storageKey = game.dataset.dropStorageKey || `drop-${location.pathname}`;
     const totalValid = objects.filter((obj) => obj.dataset.dropValid === 'true').length;
+    // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
+    // this game skips the cookie-backed loss entirely and goes to
+    // /game-end instead of /defeat or revealing a wrapped claim form.
+    const preview = SiteGameUI.isPreview(game);
 
     let matched = 0;
     let mistakes = 0;
@@ -92,12 +92,12 @@ export function initDropGame() {
       randomizeFloat(obj);
     });
 
-    if (SiteCookie.getGame(storageKey)) {
+    if (!preview && SiteCookie.getGame(storageKey)) {
       over = true;
       lockObjects();
       setStatus('Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.');
       SitePageFade.fadeOut();
-      goToDefeat();
+      SiteGameUI.goToDefeat();
       return;
     }
 
@@ -209,7 +209,11 @@ export function initDropGame() {
       setStatus('Bravo, le sac de papi est bien rangé !');
       lockObjects();
 
-      SiteGameUI.revealWinForm('drop');
+      if (preview) {
+        SiteGameUI.goToGameEnd('victory');
+      } else {
+        SiteGameUI.revealWinForm('drop');
+      }
 
       game.dispatchEvent(new CustomEvent('drop-game:won', { bubbles: true }));
     }
@@ -218,10 +222,16 @@ export function initDropGame() {
       over = true;
       setStatus(`Plus de chances — tu as perdu cette fois-ci.`);
       lockObjects();
+      game.dispatchEvent(new CustomEvent('drop-game:lost', { bubbles: true }));
+
+      if (preview) {
+        SiteGameUI.goToGameEnd('defeat');
+        return;
+      }
+
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
-      game.dispatchEvent(new CustomEvent('drop-game:lost', { bubbles: true }));
-      goToDefeat();
+      SiteGameUI.goToDefeat();
     }
 
     function lockObjects() {

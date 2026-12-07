@@ -6,6 +6,28 @@
 @use '../abstracts/variables' as *;
 @use '../mixins/breakpoints' as *;
 
+// Preview-only controls (columns/rows/shape + reload button) — see
+// `[data-labyrinth-controls]` in views/pages/games/labyrinth.hbs, read by
+// js/labyrinth-game.js. Never rendered on day pages.
+.labyrinth-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: $spacing-small;
+  margin: $spacing 0;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: $font-size-sm;
+  }
+
+  input[type="number"] {
+    width: 5rem;
+  }
+}
+
 .labyrinth-field {
   position: relative;
   width: 100%;

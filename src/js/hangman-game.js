@@ -58,10 +58,6 @@ export function initHangmanGame() {
   // between letters and remains a valid wrap point.
   const WORD_GAP = ' \u00A0\u00A0';
 
-  function goToDefeat() {
-    SiteGameUI.goToDefeat();
-  }
-
   games.forEach((game) => {
     const word = (game.dataset.hangmanWord || '').trim().toUpperCase();
     const wordDisplay = game.querySelector('[data-hangman-word-display]');
@@ -73,6 +69,10 @@ export function initHangmanGame() {
 
     const maxMistakes = parseInt(game.dataset.hangmanMaxMistakes, 10) || 4;
     const storageKey = game.dataset.hangmanStorageKey || `hangman-${location.pathname}`;
+    // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
+    // this game skips the cookie-backed loss entirely and goes to
+    // /game-end instead of /defeat or revealing a wrapped claim form.
+    const preview = SiteGameUI.isPreview(game);
 
     const guessed = new Set();
     let mistakes = 0;
@@ -80,7 +80,7 @@ export function initHangmanGame() {
 
     buildKeyboard();
 
-    const savedLoss = SiteCookie.getGame(storageKey);
+    const savedLoss = !preview && SiteCookie.getGame(storageKey);
     if (savedLoss) {
       over = true;
       revealWord();
@@ -88,7 +88,7 @@ export function initHangmanGame() {
       setStatus(`Tu as déjà perdu cette partie — le mot était « ${word} ». Reviens un autre jour pour réessayer.`);
       disableKeyboard();
       SitePageFade.fadeOut();
-      goToDefeat();
+      SiteGameUI.goToDefeat();
       return;
     }
 
@@ -164,7 +164,11 @@ export function initHangmanGame() {
       over = true;
       disableKeyboard();
 
-      SiteGameUI.revealWinForm('hangman');
+      if (preview) {
+        SiteGameUI.goToGameEnd('victory');
+      } else {
+        SiteGameUI.revealWinForm('hangman');
+      }
 
       game.dispatchEvent(new CustomEvent('hangman-game:won', { bubbles: true }));
     }
@@ -174,10 +178,16 @@ export function initHangmanGame() {
       revealWord();
       setStatus(`Perdu ! Le mot était « ${word} ».`);
       disableKeyboard();
+      game.dispatchEvent(new CustomEvent('hangman-game:lost', { bubbles: true }));
+
+      if (preview) {
+        SiteGameUI.goToGameEnd('defeat');
+        return;
+      }
+
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
-      game.dispatchEvent(new CustomEvent('hangman-game:lost', { bubbles: true }));
-      goToDefeat();
+      SiteGameUI.goToDefeat();
     }
 
     // Plays the glimmer on the jewel at the same moment the final stage

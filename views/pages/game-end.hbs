@@ -1,0 +1,16 @@
+<section class="game-end center">
+  {{#if (eq result "victory")}}
+    <img src="/images/victory/victory2.png" class="swirl-in-fwd">
+    <h1>Victoire ! 🎉</h1>
+    <p>Bravo, tu as réussi ce jeu !</p>
+  {{else}}
+    <img src="/images/defeat/defeat1.png" class="hamilton" width="400px">
+    <h1>Défaite</h1>
+    <p>Pas cette fois-ci... tu peux retenter ta chance !</p>
+  {{/if}}
+
+  <div class="game-end__actions">
+    <a class="btn color-amber" href="{{from}}">Rejouer</a>
+    <a class="btn" href="/games">Tous les jeux</a>
+  </div>
+</section>

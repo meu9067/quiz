@@ -81,10 +81,6 @@ const CATCH_CLIMB_MS = 650; // how long a caught fish stops and climbs out of th
 export function initFishingGame() {
   const games = document.querySelectorAll('[data-js="fishing-game"]');
 
-  function goToDefeat() {
-    SiteGameUI.goToDefeat();
-  }
-
   games.forEach((game) => {
     const field = game.querySelector('[data-fishing-field]');
     const lane = game.querySelector('[data-fishing-lane]');
@@ -114,6 +110,10 @@ export function initFishingGame() {
     // every lap. Defaults to `totalValid` so pages that don't set this
     // attribute keep the old "catch every declared good fish" behaviour.
     const goal = parseInt(game.dataset.fishingGoal, 10) || totalValid;
+    // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
+    // this game skips the cookie-backed loss entirely and goes to
+    // /game-end instead of /defeat or revealing a wrapped claim form.
+    const preview = SiteGameUI.isPreview(game);
 
     let caught = 0;
     let mistakes = 0;
@@ -126,12 +126,12 @@ export function initFishingGame() {
       fish.push(createFish(i));
     }
 
-    if (SiteCookie.getGame(storageKey)) {
+    if (!preview && SiteCookie.getGame(storageKey)) {
       over = true;
       lockFish();
       setStatus('Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.');
       SitePageFade.fadeOut();
-      goToDefeat();
+      SiteGameUI.goToDefeat();
       return;
     }
 
@@ -374,7 +374,11 @@ export function initFishingGame() {
       over = true;
       setStatus(`Bravo, tu as attrapé les ${goal} bons poissons ! 🎉`);
       lockFish();
-      SiteGameUI.revealWinForm('fishing');
+      if (preview) {
+        SiteGameUI.goToGameEnd('victory');
+      } else {
+        SiteGameUI.revealWinForm('fishing');
+      }
       game.dispatchEvent(new CustomEvent('fishing-game:won', { bubbles: true }));
     }
 
@@ -382,10 +386,16 @@ export function initFishingGame() {
       over = true;
       setStatus(`Perdu !`);
       lockFish();
+      game.dispatchEvent(new CustomEvent('fishing-game:lost', { bubbles: true }));
+
+      if (preview) {
+        SiteGameUI.goToGameEnd('defeat');
+        return;
+      }
+
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
-      game.dispatchEvent(new CustomEvent('fishing-game:lost', { bubbles: true }));
-      goToDefeat();
+      SiteGameUI.goToDefeat();
     }
 
     function lockFish() {

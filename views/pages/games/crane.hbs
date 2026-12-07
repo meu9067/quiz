@@ -1,0 +1,22 @@
+<section data-js="crane-game" data-game-preview="true" data-crane-max-attempts="6" data-crane-storage-key="crane-preview"
+         data-crane-images="/images/crane/crane.png">
+    <h2>Les Terrasses</h2>
+    <p>Construis une terrasse comme Papifou en empilant 5 blocs l'un au-dessus de l'autre.</p>
+    <p>Attends que la terrasse soit alignée avec la plateforme en bas puis clique sur le bouton pour la lâcher.
+        Si un bloc tombe à côté, tu devras tout recommencer.</p>
+    <h3 data-crane-status role="status" aria-live="polite"></h3>
+
+
+    <div class="crane-field" data-crane-field>
+        <p data-crane-alert role="alert" hidden></p>
+
+        <div class="crane-base" aria-hidden="true"></div>
+        <div class="crane-stack" data-crane-stack aria-hidden="true"></div>
+        <div class="crane-carriage" data-crane-carriage aria-hidden="true">
+            <div class="crane-held" data-crane-held></div>
+        </div>
+    </div>
+    <div class="center">
+        <button type="button" class="btn crane" data-crane-drop>Lâcher le bloc</button>
+    </div>
+</section>

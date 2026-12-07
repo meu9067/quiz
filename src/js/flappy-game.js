@@ -74,10 +74,6 @@ import { SitePageFade } from './site-page-fade.js';
 export function initFlappyGame() {
   const games = document.querySelectorAll('[data-js="flappy-game"]');
 
-  function goToDefeat() {
-    SiteGameUI.goToDefeat();
-  }
-
   const GRAVITY = 1400; // px/s^2
   const FLAP_VELOCITY = -440; // px/s, upward
   const MAX_FALL_SPEED = 700; // px/s
@@ -156,19 +152,23 @@ export function initFlappyGame() {
     const maxAttempts = parseInt(game.dataset.flappyMaxAttempts, 10) || 3;
     const goalDistance = parseInt(game.dataset.flappyGoalDistance, 10) || 4000;
     const storageKey = game.dataset.flappyStorageKey || `flappy-${location.pathname}`;
+    // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
+    // this game skips the cookie-backed loss entirely and goes to
+    // /game-end instead of /defeat or revealing a wrapped claim form.
+    const preview = SiteGameUI.isPreview(game);
 
     let losses = 0;
     let attempt = 1;
     let over = false;
     let started = false;
 
-    if (SiteCookie.getGame(storageKey)) {
+    if (!preview && SiteCookie.getGame(storageKey)) {
       over = true;
       setStatus("Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.");
       showAlert('is-lost', 'Partie déjà perdue — reviens un autre jour pour réessayer.');
       if (startButton) startButton.disabled = true;
       SitePageFade.fadeOut();
-      goToDefeat();
+      SiteGameUI.goToDefeat();
       return;
     }
 
@@ -427,6 +427,12 @@ export function initFlappyGame() {
       cancelAnimationFrame(rafId);
       setStatus('Tu as atteint la ligne d\'arrivée ! 🎉');
       showAlert('is-won', 'Gagné !');
+
+      if (preview) {
+        SiteGameUI.goToGameEnd('victory');
+        return;
+      }
+
       showOverlay('Gagné ', { label: 'Rejouer', onClick: playAgain });
 
       SiteGameUI.revealWinForm('flappy');
@@ -465,10 +471,16 @@ export function initFlappyGame() {
       over = true;
       setStatus('Plus de vies — tu as perdu cette fois-ci.');
       showAlert('is-lost', `Perdu ! Tu as utilisé tes ${maxAttempts} essais — reviens un autre jour pour réessayer.`);
+      game.dispatchEvent(new CustomEvent('flappy-game:lost', { bubbles: true }));
+
+      if (preview) {
+        SiteGameUI.goToGameEnd('defeat');
+        return;
+      }
+
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
-      game.dispatchEvent(new CustomEvent('flappy-game:lost', { bubbles: true }));
-      goToDefeat();
+      SiteGameUI.goToDefeat();
     }
 
     function setStatus(message) {

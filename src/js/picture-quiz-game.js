@@ -54,10 +54,6 @@ import { SitePageFade } from './site-page-fade.js';
 export function initPictureQuizGame() {
   const games = document.querySelectorAll('[data-js="picture-quiz-game"]');
 
-  function goToDefeat() {
-    SiteGameUI.goToDefeat();
-  }
-
   games.forEach((game) => {
     const grid = game.querySelector('[data-picture-quiz-grid]');
     const questionEl = game.querySelector('[data-picture-quiz-question]');
@@ -84,6 +80,10 @@ export function initPictureQuizGame() {
 
     const maxErrors = parseInt(game.dataset.pictureQuizMaxErrors, 10) || 3;
     const storageKey = game.dataset.pictureQuizStorageKey || `picture-quiz-${location.pathname}`;
+    // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
+    // this game skips the cookie-backed loss entirely and goes to
+    // /game-end instead of /defeat or revealing a wrapped claim form.
+    const preview = SiteGameUI.isPreview(game);
 
     const cardsByKey = new Map();
     let errors = 0;
@@ -97,13 +97,13 @@ export function initPictureQuizGame() {
       grid.appendChild(card);
     });
 
-    if (SiteCookie.getGame(storageKey)) {
+    if (!preview && SiteCookie.getGame(storageKey)) {
       over = true;
       lockGrid();
       setStatus('Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.');
       setQuestion('');
       SitePageFade.fadeOut();
-      goToDefeat();
+      SiteGameUI.goToDefeat();
       return;
     }
 
@@ -174,7 +174,11 @@ export function initPictureQuizGame() {
       setQuestion('');
       setStatus(`Bravo, tu as trouvé ! Eh oui c'est Louis Bonte qui a ressenti deux fois la présence de papi à ses côtés. La première fois en allumant une bougie pour Nico et la deuxième fois en priant à genoux à Rocamadour 🙏 Tu peux comme lui prier Papifou dès que tu penses à lui pour lui envoyer des messages et en recevoir de lui !`);
 
-      SiteGameUI.revealWinForm('picture-quiz');
+      if (preview) {
+        SiteGameUI.goToGameEnd('victory');
+      } else {
+        SiteGameUI.revealWinForm('picture-quiz');
+      }
 
       game.dispatchEvent(new CustomEvent('picture-quiz-game:won', { bubbles: true }));
     }
@@ -184,10 +188,16 @@ export function initPictureQuizGame() {
       lockGrid();
       setQuestion('');
       setStatus(`Perdu ! Tu as fait ${maxErrors} erreurs.`);
+      game.dispatchEvent(new CustomEvent('picture-quiz-game:lost', { bubbles: true }));
+
+      if (preview) {
+        SiteGameUI.goToGameEnd('defeat');
+        return;
+      }
+
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
-      game.dispatchEvent(new CustomEvent('picture-quiz-game:lost', { bubbles: true }));
-      goToDefeat();
+      SiteGameUI.goToDefeat();
     }
 
     function lockGrid() {

@@ -27,10 +27,8 @@ main.page {
     }
   }
 
-  &.page--home-name, &.page--game {
-    background: none;
-    border: none;
-    box-shadow: none;
+  &.page--home-name{
+
 
     h1 {
       color: $color-accent;
@@ -39,10 +37,7 @@ main.page {
     }
   }
 
-  &.page--game {
-    padding-top: 0;
-    margin-top: 0;
-  }
+
 }
 
 

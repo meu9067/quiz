@@ -62,12 +62,10 @@ import { SitePageFade } from './site-page-fade.js';
 export function initCatchGame() {
   const games = document.querySelectorAll('[data-js="catch-game"]');
 
-  function goToDefeat() {
-    SiteGameUI.goToDefeat();
-  }
-
-  const FALL_SPEED_MIN = 250; // px/s
-  const FALL_SPEED_MAX = 560; // px/s
+  const FALL_SPEED_MIN = 150; // px/s — starting (slow) speed, at the beginning of a run
+  const FALL_SPEED_MAX = 560; // px/s — fastest speed, reached as a run goes on
+  const SPEED_RAMP_DURATION = 30000; // ms — time spent playing for the fall speed to go from FALL_SPEED_MIN to FALL_SPEED_MAX
+  const FALL_SPEED_JITTER = 0.15; // +/- this fraction of randomness around the current ramped speed, per item, so items don't all fall at the exact same pace
   const SPAWN_INTERVAL = 700; // ms between spawns
   const CANDY_CHANCE = 0.65; // the rest fall as charcoal
   const ITEM_MAX_SIZE = 50; // px — longer side of each falling item's box
@@ -127,6 +125,10 @@ export function initCatchGame() {
     const goal = parseInt(game.dataset.catchGoal, 10) || 15;
     const maxMisses = parseInt(game.dataset.catchMaxMisses, 10) || 3;
     const storageKey = game.dataset.catchStorageKey || `catch-${location.pathname}`;
+    // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
+    // this game skips the cookie-backed loss entirely and goes to
+    // /game-end instead of /defeat or revealing a wrapped claim form.
+    const preview = SiteGameUI.isPreview(game);
 
     const itemPool = getItemPool(game);
     const candyPool = itemPool.filter((item) => item.valid);
@@ -156,15 +158,20 @@ export function initCatchGame() {
     let rafId = null;
     let lastTime = null;
     let nextSpawnIn = 0;
+    // Time spent actually falling, in ms — drives the speed ramp (see
+    // currentFallSpeed() below). Only reset by a fresh run (startRun()), not
+    // by a wrong catch — a mistake clears what's currently falling (see
+    // clearFallingItems()) but keeps the speed the run had already reached.
+    let elapsed = 0;
 
     bag.style.left = `${bagX}px`;
 
-    if (SiteCookie.getGame(storageKey)) {
+    if (!preview && SiteCookie.getGame(storageKey)) {
       over = true;
       lockGame();
       setStatus('Tu as déjà perdu cette partie — reviens un autre jour pour réessayer.');
       SitePageFade.fadeOut();
-      goToDefeat();
+      SiteGameUI.goToDefeat();
       return;
     }
 
@@ -217,8 +224,27 @@ export function initCatchGame() {
       items = [];
       nextSpawnIn = 0;
       lastTime = null;
+      elapsed = 0;
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(loop);
+    }
+
+    // Clears whatever's currently falling after a wrong catch, so the
+    // player gets a clean field again, but — unlike startRun() — leaves
+    // `elapsed` untouched, so the fall speed stays at whatever the run had
+    // already ramped up to instead of dropping back to the slow start.
+    function clearFallingItems() {
+      items.forEach((item) => item.el.remove());
+      items = [];
+      nextSpawnIn = SPAWN_INTERVAL;
+    }
+
+    // The fall speed ramps up the longer a run goes on, from FALL_SPEED_MIN
+    // at the start to FALL_SPEED_MAX after SPEED_RAMP_DURATION ms of actual
+    // falling (see `elapsed`).
+    function currentFallSpeed() {
+      const progress = Math.min(elapsed / SPEED_RAMP_DURATION, 1);
+      return FALL_SPEED_MIN + (FALL_SPEED_MAX - FALL_SPEED_MIN) * progress;
     }
 
     function loop(time) {
@@ -227,6 +253,7 @@ export function initCatchGame() {
       if (lastTime === null) lastTime = time;
       const dt = Math.min((time - lastTime) / 1000, 0.05);
       lastTime = time;
+      elapsed += dt * 1000;
 
       nextSpawnIn -= dt * 1000;
       if (nextSpawnIn <= 0) {
@@ -259,14 +286,19 @@ export function initCatchGame() {
       el.style.left = `${x}px`;
       el.style.top = '0px';
 
-      // A random spin speed and direction, and a random fall speed, per
-      // item — picked once here so each falling piece keeps its own
-      // constant spin and pace throughout its fall, rather than every item
-      // moving in lockstep.
+      // A random spin speed and direction per item, and a fall speed derived
+      // from the run's current ramped speed (see currentFallSpeed()) plus a
+      // little per-item jitter, so items don't all fall at the exact same
+      // pace but still track the run's overall speed-up over time.
       const rotationSpeed =
         (ROTATION_SPEED_MIN + Math.random() * (ROTATION_SPEED_MAX - ROTATION_SPEED_MIN)) *
         (Math.random() < 0.5 ? -1 : 1);
-      const fallSpeed = FALL_SPEED_MIN + Math.random() * (FALL_SPEED_MAX - FALL_SPEED_MIN);
+      const baseFallSpeed = currentFallSpeed();
+      const jitter = 1 + (Math.random() * 2 - 1) * FALL_SPEED_JITTER;
+      const fallSpeed = Math.min(
+        FALL_SPEED_MAX,
+        Math.max(FALL_SPEED_MIN, baseFallSpeed * jitter)
+      );
 
       items.push({ x, y: 0, width: size.width, height: size.height, el, valid, rotation: 0, rotationSpeed, fallSpeed });
     }
@@ -333,6 +365,8 @@ export function initCatchGame() {
 
       if (misses >= maxMisses) {
         onLose();
+      } else {
+        clearFallingItems();
       }
     }
 
@@ -342,7 +376,11 @@ export function initCatchGame() {
       setStatus('Bravo, la boîte est pleine !');
       lockGame();
 
-      SiteGameUI.revealWinForm('catch');
+      if (preview) {
+        SiteGameUI.goToGameEnd('victory');
+      } else {
+        SiteGameUI.revealWinForm('catch');
+      }
 
       game.dispatchEvent(new CustomEvent('catch-game:won', { bubbles: true }));
     }
@@ -352,10 +390,16 @@ export function initCatchGame() {
       cancelAnimationFrame(rafId);
       setStatus('Plus de chances — tu as perdu cette fois-ci.');
       lockGame();
+      game.dispatchEvent(new CustomEvent('catch-game:lost', { bubbles: true }));
+
+      if (preview) {
+        SiteGameUI.goToGameEnd('defeat');
+        return;
+      }
+
       SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
       SitePageFade.fadeOut();
-      game.dispatchEvent(new CustomEvent('catch-game:lost', { bubbles: true }));
-      goToDefeat();
+      SiteGameUI.goToDefeat();
     }
 
     function lockGame() {
