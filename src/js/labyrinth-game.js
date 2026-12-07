@@ -61,6 +61,13 @@
 //                                 (cell-size minus this), so raising it a
 //                                 lot without also raising cell-size makes
 //                                 the maze harder to navigate precisely
+//   data-labyrinth-braid          0-1, default 0 (off) — chance for each
+//                                 dead end to grow one extra opening into a
+//                                 loop, so there can be more than one way to
+//                                 reach the exit instead of the single
+//                                 forced path a plain carved maze has. See
+//                                 the `braid` doc comment in
+//                                 js/labyrinth-maze-generator.js.
 //   data-labyrinth-seed           text seeded into the maze's layout (any
 //                                 string) — defaults to the storage key
 //                                 (see data-labyrinth-storage-key below),
@@ -159,8 +166,9 @@ function readMazeConfig(dataset, storageKey) {
   const cellSize = readNumber(dataset, 'labyrinthCellSize', DEFAULT_CELL_SIZE);
   const wallsWeight = readNumber(dataset, 'labyrinthWallsWeight', DEFAULT_WALLS_WEIGHT);
   const shape = dataset.labyrinthShape === 'triangle' ? 'triangle' : 'rectangle';
+  const braid = readNumber(dataset, 'labyrinthBraid', 0);
   const seed = hashStringToSeed(resolveSeedString(dataset, storageKey));
-  const generated = generateMaze({ cols, rows, cellSize, rng: mulberry32(seed), shape });
+  const generated = generateMaze({ cols, rows, cellSize, rng: mulberry32(seed), shape, braid });
   // A canvas stroke straddles its path, half the lineWidth on each side —
   // so the outer boundary walls (drawn exactly along the maze's own edges,
   // at x/y 0 and width/height) would have their outward half clipped off

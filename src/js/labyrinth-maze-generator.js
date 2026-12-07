@@ -22,6 +22,23 @@
 // triangular at any reasonable cell count). The entrance and exit always
 // land on the base row's two bottom corners, since that's the one row
 // guaranteed to reach both the left and right edges.
+//
+// Optional `braid` (0-1, default 0 — a no-op): a "perfect" maze has exactly
+// one path between any two cells, which also means every dead end really is
+// a dead end, and the route from entrance to exit is entirely fixed. After
+// carving, braidDeadEnds() below walks every dead-end cell (one still
+// standing on all but one of its walls) and, with probability `braid`,
+// knocks down one more of its walls to a neighbour — turning that dead end
+// into a loop (an alternate route) instead. This can never disconnect
+// anything (every active cell is already reachable before this runs; it
+// only ever adds shortcuts), so the maze stays solvable, but it stops being
+// a strict spanning tree — there can be more than one way to actually reach
+// the exit, and corridors that would otherwise go unused (e.g. a triangle's
+// narrow apex, usually just a short dead-end spur off the main trunk — see
+// js/labyrinth-game.js's doc comment) get an extra chance to loop back into
+// the route the player actually takes. Left at its default 0, this runs
+// zero extra rng() calls, so every existing caller keeps generating the
+// exact same layout, cell for cell, as before this was added.
 
 // Simple, fast, seedable PRNG (mulberry32) — good enough for maze layout,
 // not for anything security-sensitive. Seeding off the day's storage key
@@ -78,8 +95,9 @@ function createShapeTest(shape, cols, rows) {
 // `rng` defaults to Math.random but accepts any () => number in [0, 1) —
 // pass mulberry32(seed) above for a reproducible layout. `shape` defaults
 // to 'rectangle'; pass 'triangle' for a pyramid-shaped maze (see
-// createShapeTest() above).
-export function generateMaze({ cols, rows, cellSize, rng = Math.random, shape = 'rectangle' }) {
+// createShapeTest() above). `braid` defaults to 0 (no-op); see the doc
+// comment above for what it does.
+export function generateMaze({ cols, rows, cellSize, rng = Math.random, shape = 'rectangle', braid = 0 }) {
   const isActive = createShapeTest(shape, cols, rows);
   const cells = [];
   for (let row = 0; row < rows; row += 1) {
@@ -130,6 +148,36 @@ export function generateMaze({ cols, rows, cellSize, rng = Math.random, shape = 
     cells[nextRow][nextCol][wallThere] = false;
     cells[nextRow][nextCol].visited = true;
     stack.push([nextRow, nextCol]);
+  }
+
+  braidDeadEnds();
+
+  // See the `braid` doc comment above the top of the file. Only ever adds
+  // walls to knock down (never removes a carved opening), so every active
+  // cell carved above stays exactly as reachable as it already was.
+  function braidDeadEnds() {
+    if (braid <= 0) return;
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        if (!isActive(row, col)) continue;
+        const cell = cells[row][col];
+        const openSides = ['top', 'right', 'bottom', 'left'].filter((side) => !cell[side]);
+        if (openSides.length !== 1) continue; // not a dead end
+        if (rng() >= braid) continue;
+
+        // Any neighbouring active cell this dead end still has a standing
+        // wall against — every active cell is already reachable at this
+        // point (the carving above visits all of them), so picking any one
+        // of these at random and knocking its wall down just adds a loop,
+        // never a connection to something otherwise unreachable.
+        const candidates = neighborsOf(row, col).filter(([, , side]) => cell[side]);
+        if (!candidates.length) continue;
+
+        const [nr, nc, wallHere, wallThere] = candidates[Math.floor(rng() * candidates.length)];
+        cell[wallHere] = false;
+        cells[nr][nc][wallThere] = false;
+      }
+    }
   }
 
   // A rectangle's every row spans the full width, so any row works for the
