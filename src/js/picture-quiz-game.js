@@ -2,7 +2,9 @@
 // asked one at a time underneath it. Each question's answer is exactly one
 // of the 9 images — click it to flip that card to its back; click the
 // wrong one and it gets a red error outline instead. Only 3 wrong answers
-// are allowed in the whole game.
+// are allowed in the whole game. A question answered incorrectly isn't
+// asked again right away — it's sent to the back of the queue and comes
+// up again once every other remaining question has been asked.
 //
 // Any element opting in with `data-js="picture-quiz-game"` gets the grid
 // built and the first question shown automatically — no per-page JS
@@ -85,7 +87,7 @@ export function initPictureQuizGame() {
 
     const cardsByKey = new Map();
     let errors = 0;
-    let questionIndex = 0;
+    let queue = [...questions];
     let over = false;
 
     grid.innerHTML = '';
@@ -126,14 +128,14 @@ export function initPictureQuizGame() {
     function onCardClick(card) {
       if (over || card.classList.contains('is-answered')) return;
 
-      const current = questions[questionIndex];
+      const current = queue[0];
       if (!current) return;
 
       if (card.dataset.key === current.answer) {
         card.classList.add('is-answered', 'is-flipped');
-        questionIndex += 1;
+        queue.shift();
 
-        if (questionIndex >= questions.length) {
+        if (queue.length === 0) {
           onWin();
         } else {
           showQuestion();
@@ -151,21 +153,26 @@ export function initPictureQuizGame() {
       if (errors >= maxErrors) {
         onLose();
       } else {
+        // Leave the unanswered question for later: send it to the back of
+        // the queue instead of asking it again right away.
+        queue.push(queue.shift());
         setStatus(`Mauvaise réponse ! ${maxErrors - errors} erreur(s) restante(s).`);
+        showQuestion();
       }
     }
 
     function showQuestion() {
-      const current = questions[questionIndex];
+      const current = queue[0];
+      const answered = questions.length - queue.length;
       setQuestion(current ? current.text : '');
-      setStatus(`Question ${questionIndex + 1}/${questions.length} — ${maxErrors - errors} erreur(s) restante(s).`);
+      setStatus(`Question ${answered + 1}/${questions.length} — ${maxErrors - errors} erreur(s) restante(s).`);
     }
 
     function onWin() {
       over = true;
       lockGrid();
       setQuestion('');
-      setStatus(`Bravo, tu as répondu aux ${questions.length} questions ! 🎉`);
+      setStatus(`Bravo, tu as trouvé ! Eh oui c'est Louis Bonte qui a ressenti deux fois la présence de papi à ses côtés. La première fois en allumant une bougie pour Nico et la deuxième fois en priant à genoux à Rocamadour 🙏 Tu peux comme lui prier Papifou dès que tu penses à lui pour lui envoyer des messages et en recevoir de lui !`);
 
       SiteGameUI.revealWinForm('picture-quiz');
 
