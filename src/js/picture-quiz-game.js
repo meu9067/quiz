@@ -1,10 +1,10 @@
 // Reusable "picture quiz" game: a 3x3 grid of 9 images, with 9 questions
 // asked one at a time underneath it. Each question's answer is exactly one
 // of the 9 images — click it to flip that card to its back; click the
-// wrong one and it gets a red error outline instead. Only 3 wrong answers
-// are allowed in the whole game. A question answered incorrectly isn't
-// asked again right away — it's sent to the back of the queue and comes
-// up again once every other remaining question has been asked.
+// wrong one and it gets a red error outline (plus a brief red cross over
+// the face) instead. Only 3 wrong answers are allowed in the whole game.
+// A wrong answer doesn't change the question on screen — it stays until
+// answered correctly, so a wrong click never looks like it skipped ahead.
 //
 // Any element opting in with `data-js="picture-quiz-game"` gets the grid
 // built and the first question shown automatically — no per-page JS
@@ -89,6 +89,10 @@ export function initPictureQuizGame() {
     let errors = 0;
     let queue = [...questions];
     let over = false;
+    // The question actually being displayed/asked — kept separate from
+    // queue[0] because a wrong answer reorders the queue without changing
+    // what's on screen (see onWrong), so comparisons must use this instead.
+    let currentQuestion = queue[0] || null;
 
     grid.innerHTML = '';
     shuffle(images).forEach((image) => {
@@ -128,12 +132,12 @@ export function initPictureQuizGame() {
     function onCardClick(card) {
       if (over || card.classList.contains('is-answered')) return;
 
-      const current = queue[0];
+      const current = currentQuestion;
       if (!current) return;
 
       if (card.dataset.key === current.answer) {
         card.classList.add('is-answered', 'is-flipped');
-        queue.shift();
+        queue = queue.filter((question) => question !== current);
 
         if (queue.length === 0) {
           onWin();
@@ -153,18 +157,16 @@ export function initPictureQuizGame() {
       if (errors >= maxErrors) {
         onLose();
       } else {
-        // Leave the unanswered question for later: send it to the back of
-        // the queue instead of asking it again right away.
-        queue.push(queue.shift());
+        // The question on screen stays put — a wrong click doesn't move on
+        // to a different question, it just counts against the error limit.
         setStatus(`Mauvaise réponse ! ${maxErrors - errors} erreur(s) restante(s).`);
-        showQuestion();
       }
     }
 
     function showQuestion() {
-      const current = queue[0];
+      currentQuestion = queue[0] || null;
       const answered = questions.length - queue.length;
-      setQuestion(current ? current.text : '');
+      setQuestion(currentQuestion ? currentQuestion.text : '');
       setStatus(`Question ${answered + 1}/${questions.length} — ${maxErrors - errors} erreur(s) restante(s).`);
     }
 
