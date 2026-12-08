@@ -113,12 +113,23 @@
   touch-action: none;
   cursor: grab;
   z-index: 2;
+  // Set from JS (see applyDotScale() in js/labyrinth-game.js) only on the
+  // standalone games/labyrinth.hbs preview, which lets the player grow the
+  // board via its rows/columns controls — the ball shrinks to stay
+  // proportional to the smaller cells a bigger board produces. Scaling
+  // (rather than resizing width/height) keeps it centered in place since
+  // the element is already centered on its own position via the negative
+  // margin above, and leaves every other page (where this variable is
+  // never set) at its default, unchanged 1.
+  transform: scale(var(--labyrinth-dot-scale, 1));
+  transition: transform 0.2s ease;
   &:before {
     content: "Brahim";
     position: relative;
     top: 15px;
     left: -22px;
   }
+
 
   [data-js='labyrinth-game'].is-dragging & {
     cursor: grabbing;

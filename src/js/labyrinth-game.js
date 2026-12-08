@@ -355,7 +355,36 @@ export function initLabyrinthGame() {
     // and none of this runs — their maze config stays exactly whatever
     // data-labyrinth-* attributes the day's own template sets.
     const controls = preview ? game.querySelector('[data-labyrinth-controls]') : null;
+
+    // The ball's base size is tuned for the page's own starting board (see
+    // --labyrinth-dot-scale in scss/components/_labyrinth-game.scss, default
+    // 1 = unchanged) — growing the board via the controls below shrinks the
+    // ball relative to that starting size instead of letting it look
+    // oversized against much smaller cells. Captured once, before the
+    // controls can change game.dataset.labyrinthCols/Rows, so later reloads
+    // always scale relative to this page's original board, not whatever the
+    // previous reload happened to leave behind. Only ever applied when
+    // `controls` exist (i.e. never on day pages — see applyDotScale() calls
+    // below).
+    const MIN_DOT_SCALE = 0.4; // never shrinks below this, so it stays grabbable
+    const baselineCellCount =
+      readNumber(game.dataset, 'labyrinthCols', DEFAULT_COLS) *
+      readNumber(game.dataset, 'labyrinthRows', DEFAULT_ROWS);
+
+    function applyDotScale() {
+      const cols = readNumber(game.dataset, 'labyrinthCols', DEFAULT_COLS);
+      const rows = readNumber(game.dataset, 'labyrinthRows', DEFAULT_ROWS);
+      const totalCells = Math.max(1, cols * rows);
+      // Cell size on screen roughly shrinks with sqrt(cell count) for a
+      // fixed-width field (both dimensions grow together), so the ball
+      // scales the same way to stay proportional to the cells around it.
+      const scale = Math.min(1, Math.max(MIN_DOT_SCALE, Math.sqrt(baselineCellCount / totalCells)));
+      dot.style.setProperty('--labyrinth-dot-scale', scale.toFixed(3));
+    }
+
     if (controls) {
+      applyDotScale();
+
       const colsInput = controls.querySelector('[data-labyrinth-cols-input]');
       const rowsInput = controls.querySelector('[data-labyrinth-rows-input]');
       const shapeInput = controls.querySelector('[data-labyrinth-shape-input]');
@@ -391,6 +420,7 @@ export function initLabyrinthGame() {
     function reloadMaze() {
       maze = readMazeConfig(game.dataset, storageKey);
       field.style.aspectRatio = `${maze.width} / ${maze.height}`;
+      if (controls) applyDotScale();
 
       const oldCanvas = field.querySelector('.labyrinth-canvas');
       if (oldCanvas) oldCanvas.remove();

@@ -209,7 +209,19 @@ export function initPictureQuizGame() {
     }
 
     function setQuestion(message) {
-      if (questionEl) questionEl.textContent = message;
+      if (!questionEl) return;
+
+      // Slide the current text out first, swap it for the new question once
+      // that's finished, then slide the new text in — rather than jumping
+      // straight to the new text, which made question changes easy to miss.
+      questionEl.classList.remove('is-sliding-in');
+      questionEl.classList.add('is-sliding-out');
+
+      setTimeout(() => {
+        questionEl.textContent = message;
+        questionEl.classList.remove('is-sliding-out');
+        questionEl.classList.add('is-sliding-in');
+      }, 200);
     }
   });
 
