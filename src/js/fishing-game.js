@@ -77,6 +77,13 @@ const CATCH_PADDING = 10; // px — extra forgiveness around a fish's actual ima
 const REST_DEPTH = 24; // px — how far the line hangs below the surface at rest
 const REEL_DELAY_MS = 150; // how long the line stays cast before reeling back up
 const CATCH_CLIMB_MS = 650; // how long a caught fish stops and climbs out of the water
+// How much faster fish swim per good fish already caught (a 4% shorter
+// swim duration each time, see randomizeSpeed()) — and the floor that
+// speed-up stops at (60% of the original duration, i.e. never more than
+// ~1.7x the starting pace), so the game ramps up gradually rather than
+// becoming unplayably frantic well before the goal is reached.
+const SPEED_UP_PER_CATCH = 0.04;
+const MIN_SPEED_MULTIPLIER = 0.6;
 
 export function initFishingGame() {
   const games = document.querySelectorAll('[data-js="fishing-game"]');
@@ -146,6 +153,14 @@ export function initFishingGame() {
     function createFish(index) {
       const el = document.createElement('img');
       el.className = 'fishing-fish';
+      // Belt-and-suspenders alongside the CSS `user-select`/
+      // `-webkit-user-drag` rules on .fishing-fish/.fishing-field — this
+      // is what actually stops the browser's native drag-and-drop on an
+      // `<img>` (the CSS property isn't honoured by every browser), which
+      // is what that blue selection-style overlay on a fish really was:
+      // a quick click-drag starting a native image drag instead of just
+      // moving the hook.
+      el.draggable = false;
       assignRandomImage(el);
       randomizeSwim(el, index);
       el.addEventListener('animationiteration', () => {
@@ -159,8 +174,37 @@ export function initFishingGame() {
     // display next — called on load and every time its swim animation loops
     // (and right after a successful catch), which is what keeps "which
     // image shows up where" unpredictable rather than fixed per lane.
+    //
+    // Once only a handful of good fish are left uncaught (`laneCount` or
+    // fewer), a uniform pick across every remaining fish — good AND bad —
+    // would make any one specific good fish increasingly unlikely to come
+    // up at all, since it's competing against a pool still full of bad
+    // ones; the last one or two could realistically take dozens of swim
+    // loops to randomly resurface. In that home stretch, this instead
+    // guarantees every remaining good fish not already swimming in another
+    // lane gets priority, so none of them go missing for long. Earlier in
+    // the game (still plenty of good fish left), it stays a fully random
+    // mix as before.
     function assignRandomImage(el) {
-      const available = pool.filter((item) => !item.caught);
+      const uncaughtGood = pool.filter((item) => item.valid && !item.caught);
+      const uncaughtBad = pool.filter((item) => !item.valid && !item.caught);
+
+      if (uncaughtGood.length > 0 && uncaughtGood.length <= laneCount) {
+        const shownElsewhere = new Set(
+          fish.filter((other) => other !== el).map((other) => other.dataset.key)
+        );
+        const missingGood = uncaughtGood.filter((item) => !shownElsewhere.has(item.key));
+        if (missingGood.length > 0) {
+          const item = missingGood[Math.floor(Math.random() * missingGood.length)];
+          el.src = item.src;
+          el.alt = item.alt;
+          el.dataset.key = item.key;
+          el.dataset.valid = String(item.valid);
+          return;
+        }
+      }
+
+      const available = [...uncaughtGood, ...uncaughtBad];
       if (available.length === 0) return;
       const item = available[Math.floor(Math.random() * available.length)];
       el.src = item.src;
@@ -228,13 +272,19 @@ export function initFishingGame() {
     }
 
     // Gives a fish a freshly randomized swim duration — a wide enough range
-    // (2.5s–8s) that slow and fast fish are clearly distinguishable from
-    // one another, not just a subtle variation. Called on creation, every
-    // time a fish loops back around, and whenever one respawns after a
-    // catch, so speeds keep shuffling throughout the game instead of each
-    // fish being locked into whatever pace it started at.
+    // (2.5s–8s at the very start) that slow and fast fish are clearly
+    // distinguishable from one another, not just a subtle variation.
+    // Called on creation, every time a fish loops back around, and
+    // whenever one respawns after a catch, so speeds keep shuffling
+    // throughout the game instead of each fish being locked into whatever
+    // pace it started at. The whole range is scaled down a little for
+    // every good fish already caught (see SPEED_UP_PER_CATCH/
+    // MIN_SPEED_MULTIPLIER below) — fish gradually swim faster as the
+    // player gets closer to the goal, instead of staying at a flat pace
+    // for the whole game.
     function randomizeSpeed(el) {
-      const duration = (2.5 + Math.random() * 5.5).toFixed(2); // 2.5s–8s
+      const multiplier = Math.max(MIN_SPEED_MULTIPLIER, 1 - caught * SPEED_UP_PER_CATCH);
+      const duration = ((2.5 + Math.random() * 5.5) * multiplier).toFixed(2); // 2.5s–8s at the start
       el.style.setProperty('--swim-duration', `${duration}s`);
     }
 
@@ -343,6 +393,20 @@ export function initFishingGame() {
         caught += 1;
         setStatus(`Attrapé !`);
         addCatchThumbnail(item);
+        // That same good fish's image might be swimming in another lane
+        // at this exact moment (assignRandomImage doesn't guarantee each
+        // currently-displayed image is unique, only that newly-assigned
+        // ones skip already-caught items) — without this, that duplicate
+        // would keep showing (and look catchable, even though resolveCatch
+        // would just reject it as already caught) until its own animation
+        // happened to loop back around on its own. Swapping it out for a
+        // fresh image right away instead means a caught fish truly never
+        // shows again anywhere on the field.
+        fish.forEach((other) => {
+          if (other !== el && other.dataset.key === item.key) {
+            assignRandomImage(other);
+          }
+        });
 
         // Freeze the fish in place (its swim animation pauses, via the
         // is-correct CSS rule) and let it climb up and out of the water
@@ -374,12 +438,26 @@ export function initFishingGame() {
       over = true;
       setStatus(`Bravo, tu as attrapé les ${goal} bons poissons ! 🎉`);
       lockFish();
+      showOverlay(`Gagné ! 🎉`);
       if (preview) {
         SiteGameUI.goToGameEnd('victory');
       } else {
         SiteGameUI.revealWinForm('fishing');
       }
       game.dispatchEvent(new CustomEvent('fishing-game:won', { bubbles: true }));
+    }
+
+    // Covers the whole field with a message once the game is won — the
+    // status line above the field (and the alert text under it on other
+    // games) is easy to miss, especially once `lockFish()` has already
+    // frozen everything else in place.
+    function showOverlay(message) {
+      const overlay = document.createElement('div');
+      overlay.className = 'fishing-overlay';
+      const text = document.createElement('p');
+      text.textContent = message;
+      overlay.appendChild(text);
+      field.appendChild(overlay);
     }
 
     function onLose() {

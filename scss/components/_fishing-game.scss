@@ -40,6 +40,12 @@
   background-image: url('/images/fishing/sea.png');
   background-size: cover;
   background-position: bottom left;
+  // Fast mouse movement/clicks across the field (chasing a fish, or just
+  // casting repeatedly) can otherwise trigger the browser's native
+  // text-selection highlight across whatever it passes over — there's
+  // nothing selectable in here, so that's disabled outright.
+  user-select: none;
+  -webkit-user-select: none;
   // A red crosshair standing in for the mouse pointer while it's over the
   // water — the real arrow cursor would be easy to lose against the
   // background and doesn't read as "this is what you're fishing with".
@@ -51,9 +57,21 @@
   }
 }
 
+// `.fishing-lane`'s own explicit `top` (not just inherited from the
+// field's padding via `inset: 0`, which left fish still swimming right up
+// against the very top edge) keeps every fish — positioned as a
+// percentage down the lane's own height, see js/fishing-game.js's
+// randomizeSwim() — below this reserved strip instead of overlapping it.
 .fishing-lane {
   position: absolute;
-  inset: 0;
+  top: 40px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+
+  @include below-tablet {
+    top: 28px;
+  }
 }
 
 @keyframes fishing-swim {
@@ -77,6 +95,16 @@
   border-radius: 50%;
   aspect-ratio:  1 / 1;
   transition: transform  0.4s ease-in-out;
+  // Without this, quickly clicking/dragging across the fish (chasing one
+  // with the mouse to line up a cast) can trigger the browser's native
+  // image-drag or text-selection highlight — a blue overlay across
+  // whichever fish the cursor passed over — instead of just moving the
+  // hook. None of that is meaningful here (there's nothing to drag or
+  // select), so it's disabled outright.
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 
   &.is-correct {
     // Pausing the swim animation here is what makes the catch "stop" the
@@ -217,5 +245,29 @@
   }
   100% {
     transform: scale(1);
+  }
+}
+
+// Covers the whole field on a win (see showOverlay() in
+// js/fishing-game.js) — the field itself is `position: relative` and
+// `overflow: hidden` (see .fishing-field above), so `inset: 0` here lands
+// exactly over the fish/hook instead of the page around it.
+.fishing-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  animation: fishing-catch-pop 0.35s ease;
+
+  p {
+    margin: 0;
+    padding: 0 $spacing;
+    color: #fff;
+    font-size: $font-size-lg;
+    font-weight: 700;
+    text-align: center;
   }
 }
