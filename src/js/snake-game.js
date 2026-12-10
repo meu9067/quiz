@@ -22,8 +22,13 @@
 // Optional attributes on the container:
 //   data-snake-cols/rows      grid size in cells (default 16 x 16)
 //   data-snake-cell-size      cell size in px (default 26)
-//   data-snake-speed          ms between moves — lower is faster (default
-//                             160)
+//   data-snake-speed          ms between moves once a run is at full pace
+//                             (default 160) — each run actually starts
+//                             slower than this and ramps down to it over
+//                             its first ~20 moves (see START_SPEED_MULTIPLIER
+//                             / SPEED_RAMP_TICKS in js/snake-game.js), so
+//                             it visibly speeds up rather than running at
+//                             one constant pace throughout.
 //   data-snake-goal           pieces of Toblerone to grab to win (default 5)
 //   data-snake-max-attempts   how many full runs the player gets before a
 //                             loss is locked in for good (default 3) — each
@@ -52,7 +57,21 @@ import { SitePageFade } from './site-page-fade.js';
 const DEFAULT_COLS = 16;
 const DEFAULT_ROWS = 16;
 const DEFAULT_CELL_SIZE = 26;
+// How many grid cells, all the way around, food is kept away from — food
+// only ever spawns *inside* this margin (see foodMinX/foodMaxX/foodMinY/
+// foodMaxY below), so a piece of Toblerone never appears right at the
+// border, on top of the field's own CSS padding (see
+// scss/components/_snake-game.scss). The snake itself is unrestricted —
+// it can still travel all the way to the real wall.
+const BORDER_MARGIN_CELLS = 1;
 const DEFAULT_SPEED_MS = 160;
+// Each run starts this much slower than `speedMs` (its final/fastest
+// pace) — e.g. 1.6 means the very first move takes 60% longer than the
+// last one — then ramps back down to `speedMs` over SPEED_RAMP_TICKS
+// moves (see startRun()/step() below), so a run visibly picks up pace the
+// longer it goes rather than being a single constant speed throughout.
+const START_SPEED_MULTIPLIER = 1.6;
+const SPEED_RAMP_TICKS = 20;
 const DEFAULT_GOAL = 5;
 const DEFAULT_MAX_ATTEMPTS = 3;
 // How much taller than wide each body segment is drawn (1 = square, same
@@ -99,8 +118,8 @@ function getFoodImageSrc(game) {
 // a hidden `[data-snake-score-image]` container holding one `<img>` of
 // `/images/snake/toblerone-score.png`, a photo of a 9-piece Toblerone bar.
 // When a page supplies one, it replaces the plain text progress status
-// (see data-snake-status) with that photo, cropped shorter by one ninth
-// for every piece of Toblerone eaten so far — see updateScoreImage()
+// (see data-snake-status) with that photo, cropped shorter proportionally
+// to progress towards `data-snake-goal` so far — see updateScoreImage()
 // below. Falls back to `null` (plain text status only) for any page that
 // doesn't supply one.
 function getScoreImageSrc(game) {
@@ -157,6 +176,14 @@ export function initSnakeGame() {
     const goal = Math.max(1, readNumber(game.dataset, 'snakeGoal', DEFAULT_GOAL));
     const maxAttempts = Math.max(1, readNumber(game.dataset, 'snakeMaxAttempts', DEFAULT_MAX_ATTEMPTS));
     const storageKey = game.dataset.snakeStorageKey || `snake-${location.pathname}`;
+    // Where food is allowed to spawn — inset by BORDER_MARGIN_CELLS on
+    // every side (see its definition above), so a piece of Toblerone never
+    // appears right at the border. The snake itself isn't restricted to
+    // this area — it can still travel all the way to the actual wall.
+    const foodMinX = BORDER_MARGIN_CELLS;
+    const foodMinY = BORDER_MARGIN_CELLS;
+    const foodMaxX = cols - 1 - BORDER_MARGIN_CELLS;
+    const foodMaxY = rows - 1 - BORDER_MARGIN_CELLS;
     const foodImageSrc = getFoodImageSrc(game);
     const scoreImageSrc = getScoreImageSrc(game);
     ensureGooFilter();
@@ -165,22 +192,88 @@ export function initSnakeGame() {
     // /game-end instead of /defeat or revealing a wrapped claim form.
     const preview = SiteGameUI.isPreview(game);
 
-    field.style.width = `${cols * cellSize}px`;
-    field.style.height = `${rows * cellSize}px`;
+    // `.snake-field` carries its own padding and border (see
+    // scss/components/_snake-game.scss) so the grid/snake/food never touch
+    // (and visually clip against) the border — read both back here rather
+    // than hard-coded so they stay in sync. Two separate things are
+    // needed to actually get that gap, not just one:
+    //  1. The field's outer box (set just below) is grown by padding +
+    //     border on top of the natural `cols * cellSize` grid size, since
+    //     `box-sizing: border-box` (see scss/base/_reset.scss) shrinks the
+    //     content area by both — skipping either used to shrink the grid
+    //     just enough for `overflow: hidden` to clip the last row/column,
+    //     making a wall hit look like the snake passed straight through
+    //     instead of visibly colliding.
+    //  2. Every segment/food position (see positionCell() below) is
+    //     explicitly shifted by `fieldPaddingLeft`/`fieldPaddingTop`.
+    //     Absolutely positioned children with `top/left: 0` align flush
+    //     with the *padding edge* of their containing block — i.e. right
+    //     where the padding starts, immediately inside the border — they
+    //     do NOT get pushed past the padding the way normal in-flow
+    //     content would. Without this explicit shift the padding only
+    //     ever showed up as extra unused space on the far (bottom/right)
+    //     side, leaving the near (top/left) side of the grid still flush
+    //     against the border with no gap at all — so a wall hit on that
+    //     side still looked uncollided.
+    const fieldStyle = window.getComputedStyle(field);
+    const fieldPaddingLeft = parseFloat(fieldStyle.paddingLeft) || 0;
+    const fieldPaddingTop = parseFloat(fieldStyle.paddingTop) || 0;
+    const fieldPaddingX = fieldPaddingLeft + (parseFloat(fieldStyle.paddingRight) || 0);
+    const fieldPaddingY = fieldPaddingTop + (parseFloat(fieldStyle.paddingBottom) || 0);
+    const fieldBorderX = (parseFloat(fieldStyle.borderLeftWidth) || 0) + (parseFloat(fieldStyle.borderRightWidth) || 0);
+    const fieldBorderY = (parseFloat(fieldStyle.borderTopWidth) || 0) + (parseFloat(fieldStyle.borderBottomWidth) || 0);
+    // A non-flat segment is drawn `SEGMENT_HEIGHT_SCALE` times taller than
+    // its own cell (see positionCell() below), centered on that cell —
+    // meaning it bleeds past the cell's own edge by this much on either
+    // side. For a segment sitting in the grid's first/last row or column,
+    // that bleed eats straight into (and without this, past) the plain
+    // CSS padding above, undoing it — so it's added as its own extra
+    // inset on top of that padding, not folded into it, since it only
+    // applies to the stretched dimension of the segments (not the food,
+    // which is never stretched) and scales with `cellSize`, not a fixed
+    // CSS px value.
+    const segmentOverflow = Math.ceil(((SEGMENT_HEIGHT_SCALE - 1) / 2) * cellSize);
+    const gridInsetLeft = fieldPaddingLeft + segmentOverflow;
+    const gridInsetTop = fieldPaddingTop + segmentOverflow;
+    const fieldExtraX = fieldPaddingX + fieldBorderX + segmentOverflow * 2;
+    const fieldExtraY = fieldPaddingY + fieldBorderY + segmentOverflow * 2;
+
+    field.style.width = `${cols * cellSize + fieldExtraX}px`;
+    // `.snake-field` only constrains *width* (`max-width: 100%`, see
+    // scss/components/_snake-game.scss) — on a narrow viewport the
+    // rendered width shrinks below the natural size set above, but an
+    // explicit pixel `height` would never shrink along with it on its
+    // own, so `height` is deliberately left `auto` here and derived from
+    // `aspect-ratio` instead (an explicit height would make
+    // `aspect-ratio` inert — it only resolves a dimension that's actually
+    // `auto`). getRenderScale() below derives its one scale factor purely
+    // from how much the width shrank and applies it uniformly to every
+    // dimension — without the height actually following it via this
+    // ratio, the field's rendered height would stay at its full,
+    // un-shrunk size while the logical grid (and the collision bounds
+    // that come with it) got scaled down to match the width instead,
+    // leaving a real gap between the bottom (and only the bottom — width
+    // stays self-consistent by construction) of the visible playing field
+    // and where the snake actually dies hitting the bottom "wall".
+    // Locking the box to this aspect ratio makes the browser derive the
+    // height from exactly the same shrink factor as the width, so the two
+    // stay in sync and a single scale factor is valid again.
+    field.style.height = 'auto';
+    field.style.aspectRatio = `${cols * cellSize + fieldExtraX} / ${rows * cellSize + fieldExtraY}`;
 
     // `.snake-field` has `max-width: 100%` (see
     // scss/components/_snake-game.scss) — on a narrow viewport the box
-    // itself visually shrinks below its natural `cols * cellSize` width
-    // set above, but every px computed from `cellSize` directly (segment/
-    // food size and position) would stay at the UN-shrunk scale, pushing
-    // them outside the now-smaller visible box. This reads the field's
-    // actual rendered width back out and scales every px placement by how
-    // much smaller (never bigger — `max-width` only ever shrinks) it
-    // actually ended up, so the grid always stays inside the field
-    // regardless of viewport width.
+    // itself visually shrinks below its natural `cols * cellSize +
+    // fieldExtraX` width set above, but every px computed from
+    // `cellSize` directly (segment/food size and position) would stay at
+    // the UN-shrunk scale, pushing them outside the now-smaller visible
+    // box. This reads the field's actual rendered width back out and
+    // scales every px placement by how much smaller (never bigger —
+    // `max-width` only ever shrinks) it actually ended up, so the grid
+    // always stays inside the field regardless of viewport width.
     function getRenderScale() {
       const renderedWidth = field.getBoundingClientRect().width;
-      const naturalWidth = cols * cellSize;
+      const naturalWidth = cols * cellSize + fieldExtraX;
       if (!renderedWidth || !naturalWidth) return 1;
       return Math.min(1, renderedWidth / naturalWidth);
     }
@@ -195,21 +288,28 @@ export function initSnakeGame() {
     // field, not an overlay on top of it.
     let scoreImageEl = null;
     if (scoreImageSrc) {
+      const scoreWrapperEl = document.createElement('div');
+      scoreWrapperEl.className = 'snake-score-wrapper';
       scoreImageEl = document.createElement('img');
       scoreImageEl.className = 'snake-score';
       scoreImageEl.src = scoreImageSrc;
       scoreImageEl.alt = '';
+      scoreWrapperEl.appendChild(scoreImageEl);
       if (status) status.classList.add('snake-status--visually-hidden');
-      field.insertAdjacentElement('beforebegin', scoreImageEl);
+      field.insertAdjacentElement('beforebegin', scoreWrapperEl);
     }
 
-    // Crops the score bar's artwork one ninth shorter per piece of
-    // Toblerone eaten so far (see SCORE_IMAGE_PIECES above) — clip-path
-    // rather than resizing the image, so it reveals less of the same photo
-    // instead of shrinking/squashing it.
+    // Crops the score bar's artwork shorter per piece of Toblerone eaten
+    // so far, as a fraction of `goal` (not the fixed number of pieces the
+    // artwork happens to show, see SCORE_IMAGE_PIECES above) — so the bar
+    // reaches fully cropped exactly when the goal is reached, whatever the
+    // goal actually is, rather than only lining up when it happens to
+    // match the photo's own piece count. clip-path is used rather than
+    // resizing the image, so it reveals less of the same photo instead of
+    // shrinking/squashing it.
     function updateScoreImage() {
       if (!scoreImageEl) return;
-      const fraction = Math.min(1, eaten / SCORE_IMAGE_PIECES);
+      const fraction = Math.min(1, eaten / goal);
       scoreImageEl.style.clipPath = `inset(0 ${(fraction * 100).toFixed(2)}% 0 0)`;
     }
 
@@ -240,6 +340,14 @@ export function initSnakeGame() {
     let started = false;
     let rafId = null;
     let lastTick = 0;
+    // The actual ms-between-moves for the run in progress — starts above
+    // `speedMs` (see START_SPEED_MULTIPLIER) and counts back down to it one
+    // step at a time (see step() below); `speedRampStepMs` is the fixed
+    // amount shaved off per move, computed once per run so it reaches
+    // `speedMs` exactly after SPEED_RAMP_TICKS moves regardless of how slow
+    // the configured start actually was.
+    let currentSpeedMs = speedMs;
+    let speedRampStepMs = 0;
 
     setStatus(`${goal} Toblerone à croquer, ${maxAttempts} essais.`);
 
@@ -284,8 +392,8 @@ export function initSnakeGame() {
       const head = snake[0];
       if (!head) return;
       const baseCell = cellSize * getRenderScale();
-      const headCenterX = (head.x + 0.5) * baseCell;
-      const headCenterY = (head.y + 0.5) * baseCell;
+      const headCenterX = gridInsetLeft + (head.x + 0.5) * baseCell;
+      const headCenterY = gridInsetTop + (head.y + 0.5) * baseCell;
       const tapX = event.clientX - rect.left;
       const tapY = event.clientY - rect.top;
       const dx = tapX - headCenterX;
@@ -324,6 +432,8 @@ export function initSnakeGame() {
       eaten = 0;
       flatRemaining = snake.length;
       over = false;
+      currentSpeedMs = speedMs * START_SPEED_MULTIPLIER;
+      speedRampStepMs = (currentSpeedMs - speedMs) / SPEED_RAMP_TICKS;
       updateScoreImage();
       placeFood();
       render();
@@ -335,21 +445,21 @@ export function initSnakeGame() {
 
     function placeFood() {
       const free = [];
-      for (let y = 0; y < rows; y += 1) {
-        for (let x = 0; x < cols; x += 1) {
+      for (let y = foodMinY; y <= foodMaxY; y += 1) {
+        for (let x = foodMinX; x <= foodMaxX; x += 1) {
           if (!snake.some((segment) => segment.x === x && segment.y === y)) {
             free.push({ x, y });
           }
         }
       }
-      food = free[Math.floor(Math.random() * free.length)] || { x: 0, y: 0 };
+      food = free[Math.floor(Math.random() * free.length)] || { x: foodMinX, y: foodMinY };
     }
 
     function loop(time) {
       if (over) return;
       if (!lastTick) lastTick = time;
 
-      if (time - lastTick >= speedMs) {
+      if (time - lastTick >= currentSpeedMs) {
         lastTick = time;
         step();
       }
@@ -396,6 +506,15 @@ export function initSnakeGame() {
       // stays untouched before any bite (eaten still 0).
       if (eaten > 0 && flatRemaining > 0) {
         flatRemaining -= 1;
+      }
+
+      // Ramps the pace back down towards `speedMs` by a fixed step per
+      // move (see speedRampStepMs above) — every successful move speeds
+      // the run up a little, not just moves that eat food, so the whole
+      // run gradually picks up pace rather than only getting faster in
+      // bursts tied to eating.
+      if (currentSpeedMs > speedMs) {
+        currentSpeedMs = Math.max(speedMs, currentSpeedMs - speedRampStepMs);
       }
 
       render();
@@ -486,6 +605,12 @@ export function initSnakeGame() {
     // value is also multiplied by getRenderScale() (see above), so this
     // still lines up with the field's own actual rendered size on a
     // viewport narrow enough to shrink it below its natural size.
+    // `gridInsetLeft`/`gridInsetTop` shift every cell past both the
+    // field's own padding and the segments' own max stretch overflow (see
+    // the comment above on gridInsetLeft) — without it an absolutely
+    // positioned cell at grid (0, 0) would sit flush with the border,
+    // ignoring the padding entirely, and a stretched segment there would
+    // bleed straight past even the padding and touch the border.
     function positionCell(el, cell, scale = 1, stretchWidth = false) {
       const baseCell = cellSize * getRenderScale();
       const width = stretchWidth ? baseCell * scale : baseCell;
@@ -494,7 +619,7 @@ export function initSnakeGame() {
       const yOffset = (height - baseCell) / 2;
       el.style.width = `${width}px`;
       el.style.height = `${height}px`;
-      el.style.transform = `translate(${cell.x * baseCell - xOffset}px, ${cell.y * baseCell - yOffset}px)`;
+      el.style.transform = `translate(${gridInsetLeft + cell.x * baseCell - xOffset}px, ${gridInsetTop + cell.y * baseCell - yOffset}px)`;
     }
 
     function onCrash() {

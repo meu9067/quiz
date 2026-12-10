@@ -11,14 +11,20 @@
   margin: $spacing auto;
   max-width: 100%;
   overflow: hidden;
+  // Keeps the snake/food from ever touching (and visually clipping
+  // against) the border — js/snake-game.js's setup reads this padding back
+  // out (see getFieldPadding()) and grows the field's outer box by exactly
+  // this much, so the playable grid itself (cols * cellSize) is unchanged,
+  // it's just inset from the edges.
+  padding: 4px;
   border: 2px solid #8a5a2b;
   border-radius: $radius-lg;
   background: repeating-linear-gradient(
     135deg,
-    #fff6e0,
-    #fff6e0 10px,
-    #ffecc2 10px,
-    #ffecc2 20px
+                  #e0fffc,
+    #e0fffc 10px,
+    rgba(0, 141, 175, 0.2) 10px,
+                  rgba(0, 141, 175, 0.2) 20px
   );
   touch-action: none;
   cursor: pointer;
@@ -196,22 +202,50 @@ div.snake-food__piece {
 }
 
 // A photo of a 9-piece Toblerone bar (see getScoreImageSrc() in
-// js/snake-game.js), overlaying the top of the field the same way
-// [data-snake-status] does — `clip-path` is updated every time a piece is
-// eaten, cropping a ninth off the right edge per piece so the bar visibly
-// gets shorter instead of just showing a number.
-// A photo of a 9-piece Toblerone bar (see getScoreImageSrc() in
 // js/snake-game.js), placed as a normal block right above the field (not
 // overlaid on top of it) — `clip-path` is updated every time a piece is
 // eaten, cropping a ninth off the right edge per piece so the bar visibly
-// gets shorter instead of just showing a number.
-.snake-score {
+// gets shorter instead of just showing a number. Wrapped in its own div
+// (see js/snake-game.js) so the light blue background has something to
+// show through the part of the photo that's been clipped away, instead of
+// just revealing the page background underneath.
+.snake-score-wrapper {
   display: block;
   margin: $spacing auto 0;
-  max-width: 300px !important;
-
+  text-align: center;
+  padding: 20px;
+  background: repeating-linear-gradient(
+                  135deg,
+                  #e0fffc,
+                  #e0fffc 10px,
+                  rgba(0, 141, 175, 0.2) 10px,
+                  rgba(0, 141, 175, 0.2) 20px
+  );
+  border-radius: $radius-lg;
+  border: 1px solid #000;
   @include below-tablet {
     margin-top: $spacing-small;
+  }
+img {
+  margin: 0 auto;
+  max-width: 300px !important;
+}
+}
+
+.snake-score {
+  display: block;
+  width: 100%;
+  animation: snake-score-float 3s ease-in-out infinite;
+}
+
+@keyframes snake-score-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-6px);
   }
 }
 
@@ -248,3 +282,4 @@ div.snake-food__piece {
     font-weight: 700;
   }
 }
+
