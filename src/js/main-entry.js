@@ -14,6 +14,7 @@ import './crane-game.js';
 import './labyrinth-game.js';
 import './fishing-game.js';
 import './catch-game.js';
+import './snake-game.js';
 import './site-victory.js';
 import './site-day-unavailable.js';
 import './main.js';

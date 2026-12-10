@@ -1,0 +1,30 @@
+<section
+        data-js="snake-game"
+        data-snake-goal="9"
+        data-snake-max-attempts="3"
+        data-snake-cols="26"
+        data-snake-rows="16"
+        data-snake-cell-size="36"
+        data-snake-speed="160"
+        data-snake-storage-key="snake-11-23"
+>
+    <h2>LE SERPENT TOBLERONE !</h2>
+    <p>Dirige le serpent en chocolat avec les flèches du clavier (ou en touchant l'écran du côté où tu veux tourner) et fais-lui croquer 9 morceaux de Toblerone. Attention à ne pas foncer dans les murs ni dans ta propre queue — tu as droit à trois essais !</p>
+
+    <div class="snake-field" data-snake-field>
+        <p data-snake-status></p>
+        <button type="button" class="btn color-amber" data-snake-start>Commencer</button>
+    </div>
+
+    <div data-snake-food-image hidden>
+        <img src="/images/snake/toblerone.png" alt="Morceau de Toblerone">
+    </div>
+
+    <div data-snake-score-image hidden>
+        <img src="/images/snake/toblerone-score.png" alt="Barre de Toblerone restante">
+    </div>
+
+    <p data-snake-alert role="alert" hidden></p>
+</section>
+
+{{> win-form-wrapper id="snake" heading="Bravo, le serpent s'est régalé ! 🎉" form=formsByName.daySnake1123}}

@@ -1,0 +1,250 @@
+// Toblerone-themed snake: a fixed-size grid field with a green, blobby
+// serpent body (gently pyramid-shaped segments merged into one organic
+// shape with an SVG goo filter — see ensureGooFilter() in
+// js/snake-game.js) and a single piece of Toblerone food — all positioned
+// absolutely inside the field by js/snake-game.js, not markup.
+@use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
+
+.snake-field {
+  position: relative;
+  margin: $spacing auto;
+  max-width: 100%;
+  overflow: hidden;
+  border: 2px solid #8a5a2b;
+  border-radius: $radius-lg;
+  background: repeating-linear-gradient(
+    135deg,
+    #fff6e0,
+    #fff6e0 10px,
+    #ffecc2 10px,
+    #ffecc2 20px
+  );
+  touch-action: none;
+  cursor: pointer;
+
+  &.is-playing {
+    border-style: solid;
+  }
+
+  &.is-hit {
+    animation: shakeX 0.3s ease;
+  }
+
+  &.is-won {
+    border-color: #2f9e44;
+  }
+
+  > .btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+    background: $color-amber;
+  }
+}
+
+// Only the snake's own blobs get the goo filter (not the food, the field's
+// background, or the start/overlay UI) — isolating it to this wrapper
+// keeps the "melting" effect scoped to just the body, where it's meant to
+// merge consecutive round segments into one continuous organic shape,
+// instead of blurring the whole field.
+.snake-body {
+  position: absolute;
+  inset: 0;
+  filter: url(#snake-goo-filter);
+  pointer-events: none;
+}
+
+.snake-segment {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #4ea84f, #276e2c);
+
+  // A clearer pyramid/triangle silhouette — narrower, sharper point near
+  // the top, widening into a flatter base — than the very softly chamfered
+  // shape this started as. Corners are still slightly rounded (not a
+  // perfectly sharp triangle) so the goo filter on `.snake-body` (see scss
+  // comment above / js/snake-game.js's ensureGooFilter()) can still melt
+  // neighbouring segments into one continuous body instead of a row of
+  // fully separate triangles.
+  clip-path: polygon(50% 2%, 71.67% 34.21%, 90.44% 63.43%, 98.34% 101.26%, -1.11% 108.2%, -1.56% 61.11%, 22.77% 36.52%);
+
+  // The triangle is drawn pointing "up", matching a horizontal stretch of
+  // the body — rotated for a vertical stretch instead (see the
+  // `is-vertical` class js/snake-game.js adds, computed from this
+  // segment's real neighbour, never a fixed assumption). This is a plain
+  // axis SWAP (x, y) -> (y, x), not a `(y, 100 - x)` geometric rotation —
+  // segments aren't square (see SEGMENT_HEIGHT_SCALE/positionCell in
+  // js/snake-game.js, which also swaps this segment's own width/height for
+  // `is-vertical`), and a true rotation formula only holds for a square
+  // box: applied to a stretched one, it introduces an offset that shifts
+  // the shape further into the overlap zone, which is what made the
+  // vertical body look over-merged/too blobby compared to the horizontal
+  // one. The plain swap instead keeps each point the same distance along
+  // its own (tangent vs. stretched) axis, just relabelling which CSS axis
+  // that axis is — matching the box dimension swap exactly.
+  &.is-vertical {
+    clip-path: polygon(
+      2% 50%,
+      18% 80%,
+      75% 96%,
+      92% 90%,
+      92% 10%,
+      75% 4%,
+      18% 20%
+    );
+  }
+
+  &.is-head {
+    background: linear-gradient(160deg, #6fcf6f, #2f7a34);
+    z-index: 2;
+  }
+
+  // The starting 3 segments, before the first piece of Toblerone is eaten
+  // (see the `is-flat` class js/snake-game.js adds, computed from `eaten`)
+  // — plain round blobs instead of the pyramid silhouette, dropping the
+  // clip-path entirely so the `border-radius: 50%` already set above takes
+  // full effect again. Reverts to the pyramid shape automatically the
+  // instant the first bite happens, since this class stops being applied.
+  &.is-flat {
+    clip-path: none;
+  }
+}
+
+.snake-food {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+// The pulse animation runs on a nested element, not `.snake-food` itself —
+// a CSS animation targeting `transform` always wins over an element's own
+// inline `transform` in the cascade, so animating the outer, positioned
+// element directly would wipe out the `translate(x, y)` js/snake-game.js
+// sets on it every tick, freezing the food's visible position at (0, 0)
+// (the field's top-left corner) regardless of its real grid position.
+//
+// It's rendered as a plain `<div>` (styled as a CSS triangle, below) when a
+// page supplies no food artwork, or as an `<img>` (see
+// data-snake-food-image in views/pages/days/11-23.hbs) when one does —
+// shared rules (sizing, the pulse) apply to both; `img` additionally gets
+// `object-fit: contain` and the triangle-only rules are scoped to the div.
+.snake-food__piece {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+img.snake-food__piece {
+  object-fit: contain;
+}
+
+div.snake-food__piece {
+  background: linear-gradient(160deg, #ffe066, #ffd200);
+  clip-path: polygon(50% 8%, 10% 92%, 90% 92%);
+}
+
+[data-snake-status] {
+  margin: $spacing 0 0;
+  text-align: center;
+  font-weight: 700;
+
+  @include below-tablet {
+    margin: $spacing-small 0 0;
+  }
+}
+
+// Inside .snake-field (see views/pages/days/11-23.hbs /
+// views/pages/games/snake.hbs), the status message instead overlays the
+// top of the playing field itself, as a banner, rather than sitting as
+// plain text above/below it.
+.snake-field > [data-snake-status] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid rgba(138, 90, 43, 0.4);
+  pointer-events: none;
+
+  @include below-tablet {
+    margin: 0;
+  }
+}
+
+// Visually hides the plain-text status (screen readers still get it) once
+// the score bar photo (see .snake-score below) takes over showing
+// progress visually — js/snake-game.js only adds this class when the page
+// actually supplies `[data-snake-score-image]` artwork.
+.snake-status--visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// A photo of a 9-piece Toblerone bar (see getScoreImageSrc() in
+// js/snake-game.js), overlaying the top of the field the same way
+// [data-snake-status] does — `clip-path` is updated every time a piece is
+// eaten, cropping a ninth off the right edge per piece so the bar visibly
+// gets shorter instead of just showing a number.
+// A photo of a 9-piece Toblerone bar (see getScoreImageSrc() in
+// js/snake-game.js), placed as a normal block right above the field (not
+// overlaid on top of it) — `clip-path` is updated every time a piece is
+// eaten, cropping a ninth off the right edge per piece so the bar visibly
+// gets shorter instead of just showing a number.
+.snake-score {
+  display: block;
+  margin: $spacing auto 0;
+  max-width: 300px !important;
+
+  @include below-tablet {
+    margin-top: $spacing-small;
+  }
+}
+
+[data-snake-alert] {
+  margin: $spacing-small 0 0;
+  text-align: center;
+  font-weight: 700;
+
+  &.is-won {
+    color: #2f9e44;
+  }
+
+  &.is-lost {
+    color: #c92a2a;
+  }
+}
+
+.snake-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-small;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  text-align: center;
+
+  p {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+}
