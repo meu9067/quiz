@@ -19,13 +19,7 @@
   padding: 4px;
   border: 2px solid #8a5a2b;
   border-radius: $radius-lg;
-  background: repeating-linear-gradient(
-    135deg,
-                  #e0fffc,
-    #e0fffc 10px,
-    rgba(0, 141, 175, 0.2) 10px,
-                  rgba(0, 141, 175, 0.2) 20px
-  );
+  background: linear-gradient(#bfe9ff, #eaffea);
   touch-action: none;
   cursor: pointer;
 
@@ -212,23 +206,18 @@ div.snake-food__piece {
 .snake-score-wrapper {
   display: block;
   margin: $spacing auto 0;
+  max-width: 100%;
   text-align: center;
   padding: 20px;
-  background: repeating-linear-gradient(
-                  135deg,
-                  #e0fffc,
-                  #e0fffc 10px,
-                  rgba(0, 141, 175, 0.2) 10px,
-                  rgba(0, 141, 175, 0.2) 20px
-  );
+  background: #111111;
   border-radius: $radius-lg;
-  border: 1px solid #000;
+  border: 1px solid #111111;
   @include below-tablet {
     margin-top: $spacing-small;
   }
 img {
-  margin: 0 auto;
   max-width: 300px !important;
+  margin: 0 auto;
 }
 }
 

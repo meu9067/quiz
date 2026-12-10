@@ -128,12 +128,12 @@ function getScoreImageSrc(game) {
   return img?.getAttribute('src') || null;
 }
 
-// How many individual pieces the score bar's artwork actually shows —
-// fixed to the real photo (see getScoreImageSrc above), independent of
-// `data-snake-goal`: a goal above this just keeps the bar looking fully
-// eaten (cropped away to nothing) for its last few pieces, a goal below it
-// simply wins before the bar is fully cropped away.
-const SCORE_IMAGE_PIECES = 9;
+// How much the score bar's crop edge leans, in percent of the image's own
+// width — purely cosmetic (see updateScoreImage() below): instead of a
+// plain straight vertical cut, the revealed/cropped-away edge is sliced at
+// a slight angle, so it looks more like the bar is being bitten away than
+// mechanically masked off.
+const SCORE_IMAGE_SLANT_PERCENT = 6;
 
 // The classic SVG "goo"/metaball filter: blurring adjacent shapes together
 // and then snapping the blur's soft alpha edge back to fully opaque/fully
@@ -290,6 +290,11 @@ export function initSnakeGame() {
     if (scoreImageSrc) {
       const scoreWrapperEl = document.createElement('div');
       scoreWrapperEl.className = 'snake-score-wrapper';
+      // Matches the field's own natural width exactly (not just visually
+      // approximating it) — both carry the same `max-width: 100%` (see
+      // scss/components/_snake-game.scss), so they still shrink together,
+      // in step, on a narrow viewport.
+      scoreWrapperEl.style.width = field.style.width;
       scoreImageEl = document.createElement('img');
       scoreImageEl.className = 'snake-score';
       scoreImageEl.src = scoreImageSrc;
@@ -300,17 +305,21 @@ export function initSnakeGame() {
     }
 
     // Crops the score bar's artwork shorter per piece of Toblerone eaten
-    // so far, as a fraction of `goal` (not the fixed number of pieces the
-    // artwork happens to show, see SCORE_IMAGE_PIECES above) — so the bar
-    // reaches fully cropped exactly when the goal is reached, whatever the
-    // goal actually is, rather than only lining up when it happens to
-    // match the photo's own piece count. clip-path is used rather than
-    // resizing the image, so it reveals less of the same photo instead of
-    // shrinking/squashing it.
+    // so far, as a fraction of `goal` — so the bar reaches fully cropped
+    // exactly when the goal is reached, whatever the goal actually is,
+    // rather than only lining up when it happens to match the photo's own
+    // piece count. A `polygon()` clip-path is used (rather than a plain
+    // `inset()`, and rather than resizing the image) so the right edge
+    // disappears at a slight angle (see SCORE_IMAGE_SLANT_PERCENT above)
+    // instead of a flat vertical cut, and so it reveals less of the same
+    // photo instead of shrinking/squashing it.
     function updateScoreImage() {
       if (!scoreImageEl) return;
       const fraction = Math.min(1, eaten / goal);
-      scoreImageEl.style.clipPath = `inset(0 ${(fraction * 100).toFixed(2)}% 0 0)`;
+      const revealedPercent = 100 - fraction * 100;
+      const topX = Math.max(0, revealedPercent - SCORE_IMAGE_SLANT_PERCENT).toFixed(2);
+      const bottomX = Math.max(0, revealedPercent).toFixed(2);
+      scoreImageEl.style.clipPath = `polygon(0 0, ${topX}% 0, ${bottomX}% 100%, 0 100%)`;
     }
 
     if (!preview && SiteCookie.getGame(storageKey)) {
