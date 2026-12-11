@@ -413,7 +413,7 @@ const days = {
 	day1211: {day: '12-11', award: 'U', game: 'snake', introText: '<p class="small">Une des grandes caractéristiques chez les Bonte, c\'est d\'aimer MANGER. Et notamment manger du CHOCOLAT.</p><p class="small">On raconte même que le panier des cigognes qui apportaient les bébés Bonte étaient faits en chocolat, parce-que dans le Nord il faisait froid donc ils ne risquaient pas de fondre. Et que le bébé Bonte était prêt à intégrer sa famille quand il avait mangé tout son panier jusqu\'au bout tout seul.</p><p class="small">Naaaaaan c\'est pas vrai... mais ça aurait pu !</p><p class="small">Sais-tu quel chocolat Papifou adorait et achetait quand il passait à l\'aéroport ? Découvre le maintenant et aide-le à en ramasser un maximum pour récupérer la lettre du jour !</p>'},
 	day1212: {day: '12-12', award: 'R', game: 'flappyClaim', introText:'<p>Papifou a toujours eu une énergie incroyable. Rien ne l\'arrêtait, que ce soit pour construire des terrasses à Ifourir, pour monter des sommets de 4000 mètres ou pour aller au bout de ce qu\'il avait en tête.</p><p>Montre donc à notre cher Hamilton que toi aussi tu as hérité de cette force de vie ! Clique plusieurs fois sans t\'arrêter sur lui pour l\'amener à la victoire, et ne le lâche surtout pas !</p>'},
 	day1213: {day: '12-13', award: 'O', game: 'dropClaim'},
-	day1214: {day: '12-14', award: 'M'},
+	day1214: {day: '12-14', award: 'M', game: 'hangmanClaim'},
 	day1215: {day: '12-15', award: 'V'},
 	day1216: {day: '12-16', award: 'I', game: 'craneClaim'},
 	day1217: {day: '12-17', award: 'E'},
