@@ -127,6 +127,16 @@
   left: 0;
   z-index: 1;
   display: block;
+
+  // Hangs down from the field's ceiling instead of rising up from its
+  // floor — see MOUNTAIN_CEILING_CHANCE in js/flappy-game.js, which is
+  // what decides when this is applied. The actual upside-down look comes
+  // from the vertical flip (scaleY) that script's updateMountains() sets
+  // alongside this; this rule only repositions the anchor edge.
+  &.flappy-mountain--ceiling {
+    top: 0;
+    bottom: auto;
+  }
 }
 
 // Purely decorative, drawn behind the bird/mountains and drifting past

@@ -5,7 +5,7 @@
 
 .drop-field {
   position: relative;
-  min-height: 520px;
+  min-height: 80vh;
   border-radius: $radius-lg;
   margin: $spacing 0;
   overflow: hidden;
@@ -20,15 +20,14 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 180px;
-  height: 180px;
+  width: auto;
+  height: 300px;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   padding: 0.5rem;
   border-radius: $radius-lg;
-  background: $color-white;
   font-weight: 600;
   color: $color-primary;
   transition: background 0.2s ease;
@@ -94,8 +93,8 @@
 
 .drop-object {
   position: absolute;
-  width: 106px;
-  height: 106px;
+  width: 126px;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,7 +107,34 @@
 
   img {
     width: 100%;
-    height: 100%;
+    height: auto;
+  }
+
+  // The object's own label (see data-drop-object in views/pages/days/*.hbs)
+  // — hidden until hovered, rather than shown permanently, so it doesn't
+  // clutter the field while the player is still sorting through every
+  // object at once. Positioned absolutely (not part of the flex layout
+  // above) so it never affects the object's own size/centering, floating
+  // just above it instead.
+  span {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translate(-50%, -4px);
+    padding: 2px 8px;
+    border-radius: $radius-sm;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font-size: $font-size-sm;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+    z-index: 3;
+  }
+
+  &:hover span {
+    opacity: 1;
   }
 
   &.is-dragging {
@@ -135,5 +161,13 @@
 
   &.is-locked {
     pointer-events: none;
+  }
+}
+
+.day-12-13 {
+  background: #586b38 !important;
+
+  h2, h3, h1, p {
+    color: #fff;
   }
 }

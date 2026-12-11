@@ -33,9 +33,8 @@
   width: 100%;
   max-width: 900px;
   margin: $spacing auto;
-  background-color: $color-white;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
+  background: url('/images/labyrinth/bg.jpg');
+  background-size: cover;
   &:before {
     content: "";
     position: absolute;
@@ -81,33 +80,37 @@
   height: 36px;
   margin: -18px 0 0 -18px;
   border-radius: 50%;
-  background: rgba(21, 128, 61, 0.15);
-  border: 3px dashed $color-success;
+  z-index: 10;
+  // Papi's own head photo stands in for the plain dashed circle the goal
+  // used to be — `contain` + a transparent background (rather than the
+  // `#ffffff5c`-backed "Papifou" label this replaces) so the maze's own
+  // background photo (see .labyrinth-field above) still shows through
+  // around the circular portrait.
+  background: url('/images/labyrinth/_TETE-PAPI.png') center / contain no-repeat;
   pointer-events: none;
-  &:before {
-    content: "Papifou";
-    position: relative;
-    top: 2px;
-    left: -9px;
-    background: #ffffff5c;
-  }
+  // Shown larger than normal before the run starts, and again once the
+  // ball actually reaches it — see setMeetScale() in js/labyrinth-game.js,
+  // which is what actually sets this variable (default 1 covers any page
+  // where JS hasn't run yet, so it never flashes oversized first).
+  transform: scale(var(--labyrinth-meet-scale, 1));
+  transition: transform 1.8s ease;
 }
 
 [data-labyrinth-dot] {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
   border-radius: 50%;
-  background: $color-accent;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+  // Brahim's own head photo stands in for the plain red ball this used to
+  // be — `background-clip: content-box` below (together with the
+  // transparent border that pads out the hit area) clips it down to just
+  // this visible 14px circle, same as the plain color it replaces.
+  background: url('/images/labyrinth/_TETE-BRAHIM.png') center / contain no-repeat;
   // A larger invisible hit area than the visible 14px ball, so it stays
   // easy to grab on touch — see background-clip/border below, the same
   // trick as the image-choice circular badge uses to pad a hit area
   // without inflating what's actually drawn.
-  width: 28px;
-  height: 28px;
-  margin: -14px 0 0 -14px;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
   background-clip: content-box;
   border: 7px solid transparent;
   touch-action: none;
@@ -120,16 +123,13 @@
   // (rather than resizing width/height) keeps it centered in place since
   // the element is already centered on its own position via the negative
   // margin above, and leaves every other page (where this variable is
-  // never set) at its default, unchanged 1.
-  transform: scale(var(--labyrinth-dot-scale, 1));
-  transition: transform 0.2s ease;
-  &:before {
-    content: "Brahim";
-    position: relative;
-    top: 15px;
-    left: -22px;
-  }
-
+  // never set) at its default, unchanged 1. Multiplied with
+  // `--labyrinth-meet-scale` (see setMeetScale() in js/labyrinth-game.js) —
+  // shown larger than normal before the run starts, and again once the
+  // ball actually reaches the goal — so the two independent scale effects
+  // combine instead of one overwriting the other.
+  transform: scale(calc(var(--labyrinth-dot-scale, 1) * var(--labyrinth-meet-scale, 1)));
+  transition: transform 1.8s ease;
 
   [data-js='labyrinth-game'].is-dragging & {
     cursor: grabbing;
@@ -145,13 +145,19 @@
   }
 
   // On a win, js/labyrinth-game.js moves the ball the rest of the way to
-  // dead-center on the goal and swaps its color — this transition is what
-  // turns that move into a deliberate little glide into place instead of an
-  // instant jump (left/top only, so normal real-time dragging stays instant
-  // and doesn't lag behind the cursor/keyboard).
+  // dead-center on the goal — this transition is what turns that move
+  // into a deliberate little glide into place instead of an instant jump
+  // (left/top only, so normal real-time dragging stays instant and
+  // doesn't lag behind the cursor/keyboard). The ring swaps to green
+  // instead of the plain color swap this replaces, since the photo itself
+  // stays the same either way. `transform` is kept in this list (not just
+  // left/top) so growing back to `--labyrinth-meet-scale` right as they
+  // meet (see handleWin() in js/labyrinth-game.js) still animates smoothly
+  // instead of snapping instantly — this would otherwise fully replace,
+  // not add to, the plain `transition: transform` above.
   [data-js='labyrinth-game'].is-won & {
-    background: $color-success;
-    transition: left 0.25s ease-out, top 0.25s ease-out;
+    box-shadow: 0 0 0 3px $color-success;
+    transition: left 0.25s ease-out, top 0.25s ease-out, transform 1.8s ease;
   }
 
   // The bounce itself — see handleWin() in js/labyrinth-game.js, which

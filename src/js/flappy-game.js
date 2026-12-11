@@ -80,8 +80,14 @@ export function initFlappyGame() {
   const SPEED = 130; // world-scroll speed, px/s
 
   const MOUNTAIN_SPACING = 320; // px of world distance between mountains
-  const MOUNTAIN_MIN_HEIGHT = 60; // px, measured up from the field's floor
+  const MOUNTAIN_MIN_HEIGHT = 110; // px, measured up from the field's floor
   const MOUNTAIN_MAX_HEIGHT = 260; // px — wide range for varied obstacle sizes
+  // Chance a given mountain hangs down from the top of the field instead of
+  // rising up from the floor (see maybeSpawnMountain()/checkMountainCollision()
+  // below) — purely for variety; each spawn is still a single obstacle
+  // either way, never a floor + ceiling pair at the same spot, so there's
+  // always room to fly past it.
+  const MOUNTAIN_CEILING_CHANCE = 0.35;
   // Fallback set, used only when a page doesn't supply its own mountain
   // images via `[data-flappy-mountain-images]` (see getMountainImages below).
   // Each entry's `ratio` (natural width / natural height) keeps a mountain's
@@ -295,9 +301,16 @@ export function initFlappyGame() {
       const height = MOUNTAIN_MIN_HEIGHT + Math.random() * (MOUNTAIN_MAX_HEIGHT - MOUNTAIN_MIN_HEIGHT);
       const image = mountainImages[Math.floor(Math.random() * mountainImages.length)];
       const width = height * image.ratio;
+      // Hangs down from the field's ceiling instead of rising up from its
+      // floor (see MOUNTAIN_CEILING_CHANCE above) — `.flappy-mountain--ceiling`
+      // (see scss/components/_flappy-game.scss) anchors it to `top: 0`
+      // instead of `bottom: 0`; the vertical flip that makes the same
+      // artwork actually look like it's hanging down is applied in
+      // updateMountains() below, alongside the existing left/right one.
+      const fromTop = Math.random() < MOUNTAIN_CEILING_CHANCE;
 
       const el = document.createElement('img');
-      el.className = 'flappy-mountain';
+      el.className = fromTop ? 'flappy-mountain flappy-mountain--ceiling' : 'flappy-mountain';
       el.src = image.src;
       el.alt = '';
       el.style.height = `${height}px`;
@@ -305,7 +318,7 @@ export function initFlappyGame() {
       const flipped = Math.random() < 0.5;
       field.appendChild(el);
 
-      mountains.push({ worldX: nextMountainWorldX, height, width, el, flipped });
+      mountains.push({ worldX: nextMountainWorldX, height, width, el, flipped, fromTop });
       nextMountainWorldX += MOUNTAIN_SPACING;
     }
 
@@ -316,12 +329,14 @@ export function initFlappyGame() {
           mountain.el.remove();
           return false;
         }
-        // scaleX mirrors the image in place (left/right), so it has to be
-        // composed with (not replace) the translateX used to scroll the
+        // scaleX mirrors the image left/right, scaleY flips it upside down
+        // for a ceiling mountain (see fromTop in maybeSpawnMountain()) so
+        // the same artwork reads as hanging down instead of rising up —
+        // composed with (not replacing) the translateX used to scroll the
         // obstacle each frame.
-        mountain.el.style.transform = mountain.flipped
-          ? `translateX(${screenX}px) scaleX(-1)`
-          : `translateX(${screenX}px)`;
+        const scaleX = mountain.flipped ? -1 : 1;
+        const scaleY = mountain.fromTop ? -1 : 1;
+        mountain.el.style.transform = `translateX(${screenX}px) scale(${scaleX}, ${scaleY})`;
         return true;
       });
     }
@@ -383,12 +398,15 @@ export function initFlappyGame() {
 
         // Sample a few points across the bird/mountain overlap and check
         // the actual slope height at each, instead of assuming the full
-        // peak height across the entire width.
+        // peak height across the entire width. A ceiling mountain (see
+        // fromTop in maybeSpawnMountain()) hangs its slope down from the
+        // top instead of up from the floor, so the bird's top edge is
+        // checked against it instead of its bottom edge.
         for (let i = 0; i <= MOUNTAIN_COLLISION_SAMPLES; i += 1) {
           const sampleX = overlapStart + ((overlapEnd - overlapStart) * i) / MOUNTAIN_COLLISION_SAMPLES;
           const localX = sampleX - screenX;
           const surfaceHeight = mountainSurfaceHeightAt(mountain, localX);
-          if (birdY + birdSize > fieldHeight - surfaceHeight) {
+          if (mountain.fromTop ? birdY < surfaceHeight : birdY + birdSize > fieldHeight - surfaceHeight) {
             return true;
           }
         }

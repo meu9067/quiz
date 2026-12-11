@@ -9,8 +9,8 @@
 //
 // Collision is sampled for real from the pixels drawn to an offscreen
 // canvas (see `samplerFromCanvas` below) rather than against a hand-picked
-// polyline — any dark/opaque pixel is a wall, anything else (including
-// fully transparent pixels) is open corridor.
+// polyline — any opaque pixel (the drawn wall strokes) is a wall, anything
+// else (fully transparent, the rest of the canvas) is open corridor.
 //
 // The player grabs the colored ball (pointerdown on it) and drags it through
 // the maze — it only moves while actually held, so idly moving the mouse
@@ -123,10 +123,6 @@ const DEFAULT_WALLS_WEIGHT = 4;
 // not just its exact center, so its visibly-drawn edge can't clip through a
 // wall right as a collision is missed.
 const DOT_RADIUS = 4;
-// A pixel below this average brightness (0-255) counts as a wall line;
-// comfortably above near-black maze lines but below near-white corridors,
-// with enough margin for anti-aliased edges in between.
-const WALL_LUMINANCE = 180;
 // How far one arrow-key press moves the ball, in the same px space as
 // everything else here — intentionally small (smaller than DOT_RADIUS) for
 // precise, deliberate steps through the narrow corridors rather than
@@ -208,10 +204,13 @@ function samplerFromCanvas(canvas, context) {
       const py = Math.round(y);
       if (px < 0 || py < 0 || px >= width || py >= height) return true;
       const i = (py * width + px) * 4;
-      // A fully transparent pixel counts as open rather than a wall.
-      if (data[i + 3] < 128) return false;
-      const luminance = (data[i] + data[i + 1] + data[i + 2]) / 3;
-      return luminance < WALL_LUMINANCE;
+      // Only the maze's own wall strokes are ever drawn onto this canvas
+      // (see createMazeSampler() below) — everywhere else stays fully
+      // transparent. So any opaque pixel is a wall and any transparent one
+      // is open corridor, regardless of what color the walls are drawn in
+      // (no luminance/color check needed, unlike an approach that had to
+      // assume walls were always darker than their surroundings).
+      return data[i + 3] >= 128;
     },
   };
 }
@@ -231,10 +230,8 @@ function createMazeSampler(maze, field) {
   canvas.width = maze.width;
   canvas.height = maze.height;
   const context = canvas.getContext('2d');
-  context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, maze.width, maze.height);
   context.translate(maze.wallsWeight / 2, maze.wallsWeight / 2);
-  context.strokeStyle = '#1f2937';
+  context.strokeStyle = '#ffffff';
   context.lineWidth = maze.wallsWeight;
   context.lineCap = 'square';
   maze.draw(context);
@@ -337,6 +334,21 @@ export function initLabyrinthGame() {
       dot.style.top = `${screen.y}px`;
     }
 
+    // How much bigger than normal both the ball and the goal marker are
+    // drawn before the run starts (grabbing attention/introducing both
+    // ends of the maze) and again once they actually meet on a win — see
+    // setMeetScale() below, which is what actually applies this via a
+    // shared CSS variable (see scss/components/_labyrinth-game.scss) so
+    // both elements transition together instead of popping instantly.
+    const INTRO_MEET_SCALE = 2.2;
+
+    function setMeetScale(scale) {
+      dot.style.setProperty('--labyrinth-meet-scale', scale);
+      if (goal) goal.style.setProperty('--labyrinth-meet-scale', scale);
+    }
+
+    setMeetScale(INTRO_MEET_SCALE);
+
     placeDot(maze.start);
 
     let sampler = createMazeSampler(maze, field);
@@ -432,6 +444,7 @@ export function initLabyrinthGame() {
       game.classList.remove('is-lost', 'is-won', 'is-hit', 'is-dragging');
       if (alert) alert.hidden = true;
       if (status) status.textContent = `Tu as droit à ${maxAttempts} essais.`;
+      setMeetScale(INTRO_MEET_SCALE);
 
       placeDot(maze.start);
       if (goal) {
@@ -521,6 +534,11 @@ export function initLabyrinthGame() {
       // scss/components/_labyrinth-game.scss), so it reads as a deliberate
       // little hop into place rather than a disorienting instant jump.
       placeDot(maze.goal);
+      // They grow back to the same size they started at (see
+      // setMeetScale()/INTRO_MEET_SCALE above) right as they actually
+      // meet, echoing the intro and giving the meeting itself some visual
+      // weight — on top of (not instead of) the ball's own bounce below.
+      setMeetScale(INTRO_MEET_SCALE);
       // Replays even on repeated calls (shouldn't happen since `finished`
       // guards it, but matches the same remove/reflow/add shape as
       // triggerHitEffect() for consistency) — the bounce and color change
@@ -611,10 +629,15 @@ export function initLabyrinthGame() {
     // maze/ball behind a deliberate "start" step and to make sure the ball
     // doesn't get grabbed before the player means to — clicking it just
     // removes it and hands keyboard focus straight to the ball, ready to
-    // move with the arrow keys with no further click needed.
+    // move with the arrow keys with no further click needed. Also zooms
+    // both the ball and the goal back down to their normal size (see
+    // setMeetScale()/INTRO_MEET_SCALE above) — they're shown larger than
+    // normal up to this point, introducing both ends of the maze before the
+    // run actually begins.
     startButton?.addEventListener('click', () => {
       startButton.hidden = true;
       field.classList.add('started');
+      setMeetScale(1);
       dot.focus();
     });
 

@@ -10,7 +10,7 @@
   {{> header}}
   {{> day-intro-modal introText=introText todayDateDay=todayDateDay todayDateMonth=todayDateMonth}}
 
-  <main class="page page--{{pageName}}">
+  <main class="page page--{{pageName}}{{#if date}} day-{{date}}{{/if}}">
     {{{body}}}
 
   </main>
