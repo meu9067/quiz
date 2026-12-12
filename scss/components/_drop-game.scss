@@ -7,12 +7,8 @@
   position: relative;
   min-height: 80vh;
   border-radius: $radius-lg;
-  margin: $spacing 0;
   overflow: hidden;
 
-  @include below-tablet {
-    margin: $spacing-small 0;
-  }
 }
 
 .drop-box {
@@ -20,8 +16,8 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: auto;
-  height: 300px;
+  height: auto;
+  width: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -34,7 +30,7 @@
 
   img {
     width: 100%;
-    height: 100%;
+    height: auto;
     transition: transform 0.2s ease;
 
   }
@@ -104,6 +100,10 @@
   touch-action: none;
   animation: drop-object-float var(--float-duration, 3s) ease-in-out infinite;
   animation-delay: var(--float-delay, 0s);
+
+  @include below-mobile {
+    width: 100px;
+  }
 
   img {
     width: 100%;

@@ -142,5 +142,5 @@ test('mismatched cards flip back and do not count as matched', async () => {
   }
 
   const status = document.querySelector('[data-memory-status]');
-  assert.match(status.textContent, /0 \/ 2 paires trouvées/);
+  assert.match(status.textContent, /0\/2 paires trouvées/);
 });

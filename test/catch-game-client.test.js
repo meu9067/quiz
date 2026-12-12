@@ -94,6 +94,6 @@ test("the bag is sized from its own image's real proportions, not stretched into
   const width = parseFloat(bag.style.width);
   const height = parseFloat(bag.style.height);
 
-  assert.equal(width, 110); // BAG_MAX_SIZE — the box image (973x678) is wider than tall
+  assert.equal(width, 120); // BAG_MAX_SIZE — the box image (973x678) is wider than tall
   assert.ok(Math.abs(width / height - 973 / 678) < 0.01);
 });

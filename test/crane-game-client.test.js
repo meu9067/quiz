@@ -274,19 +274,19 @@ test('the carriage width matches the block width, so a narrower (or shrunk) imag
   assert.equal(carriage.style.width, held.style.width);
 });
 
-test('day 11-13 provides a gated crane claim form and registers the game assets', () => {
-  const form = require('../config/forms.js').dayFlappy1113;
-  assert.equal(form.page, '11-13');
-  assert.equal(form.victoryAward, 'G');
+test('day 12-08 provides a gated crane claim form and registers the game assets', () => {
+  const form = require('../config/forms.js').day1208;
+  assert.equal(form.page, '12-08');
+  assert.equal(form.victoryAward, 'A');
   assert.equal(form.redirectToVictory, true);
   // No name field: winning the crane game alone claims the victory, no
   // player input required.
   assert.deepEqual(form.fields, []);
 
   const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-  const page = read('views/pages/days/11-13.hbs');
+  const page = read('views/pages/days/12-08.hbs');
   assert.match(page, /data-js="crane-game"/);
-  assert.match(page, /id="crane"[^}]*form=formsByName\.dayFlappy1113/);
+  assert.match(page, /id="crane"[^}]*form=formsByName\.day1208/);
   assert.match(read('src/js/main-entry.js'), /import '\.\/crane-game\.js'/);
   assert.match(read('scss/main.scss'), /@use 'components\/crane-game'/);
 });

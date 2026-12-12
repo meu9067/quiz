@@ -84,7 +84,7 @@ test('clicking the start button is required before the field reacts to a flap, t
   startButton.click();
 
   assert.equal(startButton.hidden, true);
-  assert.match(status.textContent, /Survole les obstacles/);
+  assert.match(status.textContent, /Survole les montagnes et atteins le drapeau/);
 
   const field = dom.window.document.querySelector('[data-flappy-field]');
   assert.ok(field.classList.contains('is-playing'));

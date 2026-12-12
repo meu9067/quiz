@@ -51,8 +51,11 @@ test('guessing every letter wins and reveals the win form', async () => {
 
   'CAT'.split('').forEach((letter) => guess(dom, letter));
 
-  const status = dom.window.document.querySelector('[data-hangman-status]');
-  assert.match(status.textContent, /Tu as gagné/);
+  // onWin() no longer sets its own status message (the word display and the
+  // revealed win form already make the win obvious) — so check the keyboard
+  // is disabled and the win form is revealed, rather than status text.
+  const keyboard = dom.window.document.querySelector('[data-hangman-keyboard]');
+  assert.ok([...keyboard.querySelectorAll('button')].every((btn) => btn.disabled));
 
   const formWrapper = dom.window.document.getElementById('hangman-form-wrapper');
   assert.equal(formWrapper.hidden, false);

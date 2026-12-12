@@ -55,6 +55,12 @@ import { SitePageFade } from './site-page-fade.js';
 export function initDropGame() {
   const games = document.querySelectorAll('[data-js="drop-game"]');
 
+  // Biggest bob height randomizeFloat() can hand out (see its own
+  // 6px–16px range) — reserved as extra clamp margin so the floating
+  // animation (a pure upward translateY) never lifts an object's top edge
+  // above the field, which `overflow: hidden` would otherwise crop.
+  const MAX_FLOAT_DISTANCE = 16;
+
   games.forEach((game) => {
     const field = game.querySelector('[data-drop-field]');
     const target = game.querySelector('[data-drop-target]');
@@ -101,8 +107,7 @@ export function initDropGame() {
       return;
     }
 
-    setStatus(`Fais glisser les bons objets dans le sac de papi. Tu as droit à ${maxMistakes} erreurs seulement !
-`);
+    setStatus(``);
 
 
     function onPointerDown(event) {
@@ -135,6 +140,12 @@ export function initDropGame() {
       // Keep the object inside the playing field while it's being moved.
       left = Math.max(0, Math.min(left, fieldRect.width - objRect.width));
       top = Math.max(0, Math.min(top, fieldRect.height - objRect.height));
+
+      // Objects resume their float bob (a pure upward translateY, see
+      // drop-object-float in _drop-game.scss) as soon as they're dropped,
+      // so also keep this clear of the field's top edge — otherwise the
+      // field's `overflow: hidden` would clip the bob right after drop.
+      top = Math.max(MAX_FLOAT_DISTANCE, top);
 
       drag.obj.style.left = `${(left / fieldRect.width) * 100}%`;
       drag.obj.style.top = `${(top / fieldRect.height) * 100}%`;
@@ -206,7 +217,7 @@ export function initDropGame() {
 
     function onWin() {
       over = true;
-      setStatus('Bravo, le sac de papi est bien rangé !');
+      setStatus('Bravo, papi a assez mangé 😝');
       lockObjects();
 
       if (preview) {
@@ -262,8 +273,9 @@ export function initDropGame() {
   // object that already has an explicit inline position (left/top set in
   // the markup) is left untouched. Positions are computed in pixels and
   // clamped against the field's actual size (minus the object's own width/
-  // height) so objects never land partly outside the field, however big
-  // the field or the objects turn out to be.
+  // height, and the float animation's bob height) so objects never land
+  // partly outside the field, however big the field or the objects turn
+  // out to be, and never drift outside it while floating either.
   function positionObjects(field, objects) {
     const fieldRect = field.getBoundingClientRect();
     const centerX = fieldRect.width / 2;
@@ -278,6 +290,7 @@ export function initDropGame() {
       const objRect = obj.getBoundingClientRect();
       const halfWidth = objRect.width / 2;
       const halfHeight = objRect.height / 2;
+      const maxTop = Math.max(0, fieldRect.height - objRect.height - MAX_FLOAT_DISTANCE);
 
       const angle = (index / count) * 2 * Math.PI;
       const jitter = (Math.random() - 0.5) * (2 * Math.PI) / count * 0.4;
@@ -286,9 +299,9 @@ export function initDropGame() {
       let top = centerY - radiusY * Math.cos(angle + jitter) - halfHeight;
 
       // Keep the whole object (not just its left/top anchor point) inside
-      // the field's bounds.
+      // the field's bounds, leaving room above it for the float bob.
       left = Math.max(0, Math.min(left, fieldRect.width - objRect.width));
-      top = Math.max(0, Math.min(top, fieldRect.height - objRect.height));
+      top = Math.max(MAX_FLOAT_DISTANCE, Math.min(top, maxTop));
 
       obj.style.left = `${((left / fieldRect.width) * 100).toFixed(1)}%`;
       obj.style.top = `${((top / fieldRect.height) * 100).toFixed(1)}%`;

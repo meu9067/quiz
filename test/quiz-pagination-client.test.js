@@ -5,13 +5,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 function question(n, { correct = 'b' } = {}) {
+	// Matches what views/partials/form.hbs actually renders for a quiz
+	// question: each fieldset wrapped in a `.quiz-question` div (only done
+	// when the form sets `quizPageSize`), which is what
+	// js/quiz-pagination.js looks for (`:scope > .quiz-question`) to group
+	// questions into pages.
 	return `
-    <fieldset>
-      <legend>Question ${n}</legend>
-      <input type="radio" name="q${n}" value="a" ${correct === 'a' ? 'data-correct="true"' : ''} />
-      <input type="radio" name="q${n}" value="b" ${correct === 'b' ? 'data-correct="true"' : ''} />
-      <input type="radio" name="q${n}" value="c" ${correct === 'c' ? 'data-correct="true"' : ''} />
-    </fieldset>
+    <div class="quiz-question">
+      <fieldset>
+        <legend>Question ${n}</legend>
+        <input type="radio" name="q${n}" value="a" ${correct === 'a' ? 'data-correct="true"' : ''} />
+        <input type="radio" name="q${n}" value="b" ${correct === 'b' ? 'data-correct="true"' : ''} />
+        <input type="radio" name="q${n}" value="c" ${correct === 'c' ? 'data-correct="true"' : ''} />
+      </fieldset>
+    </div>
   `;
 }
 
@@ -159,20 +166,21 @@ test('running out of attempts locks the whole form, including the pagination but
 	assert.ok(saved && saved.failed === true);
 });
 
-test('day 11-30 provides a 9-question, perfect-score-required quiz mixing radio and image questions, and registers the pagination assets', () => {
+test('day 11-30 provides an 8-question quiz (minCorrect 6) mixing radio, image and text questions, and registers the pagination assets', () => {
 	const form = require('../config/forms.js').day1130;
 	assert.equal(form.page, '11-30');
 	assert.equal(form.victoryAward, 'Q');
 	assert.equal(form.redirectToVictory, true);
-	assert.equal(form.quizPageSize, 3);
-	assert.equal(form.fields.length, 9);
-	assert.ok(form.fields.every((field) => field.type === 'radio' || field.type === 'image'));
+	assert.equal(form.quizPageSize, 1);
+	assert.equal(form.quizMinCorrect, 6);
+	assert.equal(form.fields.length, 8);
+	assert.ok(form.fields.every((field) => ['radio', 'image', 'textQuiz'].includes(field.type)));
 	const imageFields = form.fields.filter((field) => field.type === 'image');
 	assert.equal(imageFields.length, 1);
 	assert.ok(imageFields[0].options.every((option) => typeof option.image === 'string' && option.image.length > 0));
 
 	const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-	assert.match(read('views/pages/days/11-30.hbs'), /form formsByName\.day1130/);
+	assert.match(read('views/pages/days/12-02.hbs'), /form formsByName\.day1202/);
 	assert.match(read('views/partials/form.hbs'), /data-quiz-page-size="\{\{quizPageSize\}\}"/);
 	assert.match(read('src/js/main-entry.js'), /import '\.\/quiz-pagination\.js'/);
 });
