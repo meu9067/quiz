@@ -1,28 +1,27 @@
+<section data-js="match-game" class="match-game" data-match-max-errors="5" data-match-storage-key="match-11-24">
+    <h2>À CHACUN SON HAMEÇON !</h2>
+    <p>Retrouve qui est qui dans ces photos de bébés : clique sur une photo, puis clique sur le prénom correspondant. Tu as le droit à cinq erreurs.</p>
 
-<section
-        data-js="hangman-game"
-        data-hangman-word="Bambino"
-        data-hangman-max-mistakes="4"
-        data-hangman-storage-key="hangman-11-10"
->
+    <p data-match-status></p>
+    <p data-match-alert role="alert" hidden></p>
 
-    <h2>Devine le nom de celui qui attendait toujours les petits cousins à Ifourir </h2>
+    <div class="match-game__board" data-match-board>
+        <div class="match-game__column" data-match-left></div>
+        <div class="match-game__column" data-match-right></div>
+    </div>
 
-    <div class="hangman">
-        <div class="hangman__image-wrapper">
-            <p class="hangman-speach"></p>
-            <span class="hangman-jewel" data-hangman-jewel aria-hidden="true"></span>
-            <img data-hangman-image class="hangman-image" alt="Hangman stage 0"/>
-        </div>
-        <div class="hangman__game-wrapper">
-            <p class="hangman-word" data-hangman-word-display></p>
-            <div class="hangman-keyboard" data-hangman-keyboard></div>
-            <p data-hangman-status></p>
-<!--            <p class="green">INDICE : Boisson</p>-->
-        </div>
+    <div data-match-pairs hidden>
+        <div data-key="papi" data-left-src="/images/match/PAPI.jpg" data-left-alt="Papi autrefois" data-right-src="/images/match/PAPI-current.png" data-right-alt="Papi aujourd'hui"></div>
+        <div data-key="arthur" data-left-src="/images/match/ARTHUR.jpg" data-left-alt="Arthur autrefois" data-right-src="/images/match/ARTHUR-current.png" data-right-alt="Arthur aujourd'hui"></div>
+        <div data-key="amelia" data-left-src="/images/match/AMELIA.png" data-left-alt="Amelia autrefois" data-right-src="/images/match/AMELIA-current.png" data-right-alt="Amelia aujourd'hui"></div>
+        <div data-key="mathis" data-left-src="/images/match/MATHIS.png" data-left-alt="Mathis autrefois" data-right-src="/images/match/MATHIS-current.png" data-right-alt="Mathis aujourd'hui"></div>
+        <div data-key="remy" data-left-src="/images/match/REMY.jpg" data-left-alt="Remy autrefois" data-right-src="/images/match/REMY-current.png" data-right-alt="Remy aujourd'hui"></div>
+        <div data-key="maxime" data-left-src="/images/match/MAXIME.jpg" data-left-alt="Maxime autrefois" data-right-src="/images/match/MAXIME-current.png" data-right-alt="Maxime aujourd'hui"></div>
+        <div data-key="marie" data-left-src="/images/match/MARIE.png" data-left-alt="Marie autrefois" data-right-src="/images/match/MARIE-current.png" data-right-alt="Marie aujourd'hui"></div>
+        <div data-key="celine" data-left-src="/images/match/CELINE.jpg" data-left-alt="Celine autrefois" data-right-src="/images/match/CELINE-current.png" data-right-alt="Celine aujourd'hui"></div>
+        <div data-key="louis" data-left-src="/images/match/LOUIS.jpg" data-left-alt="Louis autrefois" data-right-src="/images/match/LOUIS-current.png" data-right-alt="Louis aujourd'hui"></div>
+        <div data-key="grany" data-left-src="/images/match/GRANY.jpg" data-left-alt="Grany autrefois" data-right-src="/images/match/GRANY-current.png" data-right-alt="Grany aujourd'hui"></div>
     </div>
 </section>
 
-{{> win-form-wrapper id="hangman" heading="Tu as deviné ! 🎉" form=formsByName.day1214}}
-
-
+{{> win-form-wrapper id="match" heading="Bravo, toutes les paires sont trouvées ! 🎉" form=formsByName.day1214}}

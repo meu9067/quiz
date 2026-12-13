@@ -2,10 +2,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 
-// Note: match-game.js's drag-and-drop is driven by getBoundingClientRect()
-// and elementsFromPoint(), neither of which jsdom lays out realistically.
-// Tests that need a drop target stub elementsFromPoint() directly rather
-// than relying on real layout/coordinates.
+// Note: match-game.js draws its lines using getBoundingClientRect(), which
+// jsdom doesn't lay out realistically — elements report zero size/position.
+// That's fine for these tests: they only assert on classes/attributes the
+// click handlers set, not on the (meaningless, in jsdom) line coordinates.
 function matchMarkup({ storageKey = 'match-test', pairs = defaultPairs() } = {}) {
   const pairsHtml = pairs
     .map(
@@ -53,62 +53,49 @@ async function setup(markup) {
   return dom;
 }
 
-function drag(dom, leftCard, dropTarget) {
-  // Stub elementsFromPoint for the duration of this drag so onPointerDown's
-  // lookup of the element under the pointer-up finds dropTarget, the same
-  // way a real drop would via the browser's hit-testing.
-  dom.window.document.elementsFromPoint = () => (dropTarget ? [dropTarget] : []);
-
-  leftCard.dispatchEvent(
-    Object.assign(new dom.window.Event('pointerdown', { bubbles: true }), {
+function click(dom, el) {
+  el.dispatchEvent(
+    Object.assign(new dom.window.Event('click', { bubbles: true }), {
       clientX: 0,
       clientY: 0,
-      pointerId: 1,
-    })
-  );
-  dom.window.dispatchEvent(
-    Object.assign(new dom.window.Event('pointerup', { bubbles: true }), {
-      clientX: 0,
-      clientY: 0,
-      pointerId: 1,
     })
   );
 }
 
-test('the drag line is hidden once the pointer is released, even away from a target', async () => {
+function select(dom, leftCard) {
+  click(dom, leftCard);
+}
+
+function match(dom, leftCard, rightCard) {
+  click(dom, leftCard);
+  click(dom, rightCard);
+}
+
+test('the drag line is hidden once a left image is selected then deselected', async () => {
   const dom = await setup(matchMarkup({ storageKey: 'match-release-away' }));
 
   const left = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
-  drag(dom, left, null);
+  select(dom, left);
+  select(dom, left); // clicking the same left image again cancels the selection
 
   const dragLine = dom.window.document.querySelector('.match-game__line--drag');
   assert.ok(dragLine.hasAttribute('hidden'));
   assert.ok(!left.classList.contains('is-dragging'));
 });
 
-test('releasing the pointer outside the window (pointercancel) also hides the drag line', async () => {
-  const dom = await setup(matchMarkup({ storageKey: 'match-cancel' }));
+test('selecting a different left image replaces the pending selection', async () => {
+  const dom = await setup(matchMarkup({ storageKey: 'match-switch' }));
 
-  const left = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
-  dom.window.document.elementsFromPoint = () => [];
-  left.dispatchEvent(
-    Object.assign(new dom.window.Event('pointerdown', { bubbles: true }), {
-      clientX: 0,
-      clientY: 0,
-      pointerId: 1,
-    })
-  );
-  left.dispatchEvent(
-    Object.assign(new dom.window.Event('pointercancel', { bubbles: true }), {
-      clientX: 0,
-      clientY: 0,
-      pointerId: 1,
-    })
-  );
+  const left1 = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
+  const left2 = dom.window.document.querySelector('.match-game__card--left[data-key="2"]');
+  select(dom, left1);
+  select(dom, left2);
+
+  assert.ok(!left1.classList.contains('is-dragging'));
+  assert.ok(left2.classList.contains('is-dragging'));
 
   const dragLine = dom.window.document.querySelector('.match-game__line--drag');
-  assert.ok(dragLine.hasAttribute('hidden'));
-  assert.ok(!left.classList.contains('is-dragging'));
+  assert.ok(!dragLine.hasAttribute('hidden'));
 });
 
 test('a game already lost on a previous visit stays locked on load', async () => {
@@ -171,12 +158,12 @@ test('both columns are built from the declared pairs and start unlocked', async 
   assert.deepEqual(right.map((el) => el.dataset.key).sort(), ['1', '2']);
 });
 
-test('dragging a left image onto its matching right image solves the pair', async () => {
+test('clicking a left image then its matching right image solves the pair', async () => {
   const dom = await setup(matchMarkup({ storageKey: 'match-correct' }));
 
   const left = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
   const right = dom.window.document.querySelector('.match-game__card--right[data-key="1"]');
-  drag(dom, left, right);
+  match(dom, left, right);
 
   assert.ok(left.classList.contains('is-solved'));
   assert.ok(right.classList.contains('is-solved'));
@@ -185,35 +172,98 @@ test('dragging a left image onto its matching right image solves the pair', asyn
   assert.ok(line);
 });
 
-test('dragging a left image onto the wrong right image counts as an error and shows the alert', async () => {
+test('clicking a left image then the wrong right image counts as an error, without showing an alert banner', async () => {
   const dom = await setup(matchMarkup({ storageKey: 'match-wrong' }));
 
   const left = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
   const wrongRight = dom.window.document.querySelector('.match-game__card--right[data-key="2"]');
-  drag(dom, left, wrongRight);
+  match(dom, left, wrongRight);
 
   assert.ok(!left.classList.contains('is-solved'));
   assert.ok(!wrongRight.classList.contains('is-solved'));
 
   const alertEl = dom.window.document.querySelector('[data-match-alert]');
-  assert.equal(alertEl.hidden, false);
+  assert.equal(alertEl.hidden, true);
 
   const status = dom.window.document.querySelector('[data-match-status]');
   assert.match(status.textContent, /Mauvaise association/);
 });
 
-test('the game is lost after the configured number of errors', async () => {
-  const markup = matchMarkup({ storageKey: 'match-lose' });
-  const html = markup.replace('data-js="match-game"', 'data-js="match-game" data-match-max-errors="1"');
-  const dom = await setup(html);
+test('a wrong match stays marked for 1 second, then clears automatically', async () => {
+  const { mock } = require('node:test');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const dom = await setup(matchMarkup({ storageKey: 'match-wrong-stays' }));
+
+    const left = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
+    const wrongRight = dom.window.document.querySelector('.match-game__card--right[data-key="2"]');
+    match(dom, left, wrongRight);
+
+    assert.ok(left.classList.contains('is-wrong'));
+    assert.ok(wrongRight.classList.contains('is-wrong'));
+
+    mock.timers.tick(999);
+    assert.ok(left.classList.contains('is-wrong'));
+    assert.ok(wrongRight.classList.contains('is-wrong'));
+
+    mock.timers.tick(1);
+    assert.ok(!left.classList.contains('is-wrong'));
+    assert.ok(!wrongRight.classList.contains('is-wrong'));
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('re-clicking a still-wrong card clears its mark immediately, without waiting out the timeout', async () => {
+  const dom = await setup(matchMarkup({ storageKey: 'match-wrong-reclick' }));
 
   const left = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
   const wrongRight = dom.window.document.querySelector('.match-game__card--right[data-key="2"]');
-  drag(dom, left, wrongRight);
+  match(dom, left, wrongRight);
 
-  const status = dom.window.document.querySelector('[data-match-status]');
-  assert.match(status.textContent, /Perdu/);
+  assert.ok(left.classList.contains('is-wrong'));
 
-  const cards = [...dom.window.document.querySelectorAll('.match-game__card')];
-  assert.ok(cards.every((el) => el.classList.contains('is-locked')));
+  click(dom, left);
+  assert.ok(!left.classList.contains('is-wrong'));
+  assert.ok(left.classList.contains('is-dragging'));
+});
+
+test('clicking a right image first selects it, and clicking its matching left image solves the pair', async () => {
+  const dom = await setup(matchMarkup({ storageKey: 'match-right-first' }));
+
+  const left = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
+  const right = dom.window.document.querySelector('.match-game__card--right[data-key="1"]');
+  click(dom, right);
+  assert.ok(right.classList.contains('is-dragging'));
+
+  click(dom, left);
+  assert.ok(left.classList.contains('is-solved'));
+  assert.ok(right.classList.contains('is-solved'));
+});
+
+test('the game is lost after the configured number of errors', async () => {
+  const markup = matchMarkup({ storageKey: 'match-lose' });
+  const html = markup.replace('data-js="match-game"', 'data-js="match-game" data-match-max-errors="1"');
+  const { mock } = require('node:test');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const dom = await setup(html);
+
+    const left = dom.window.document.querySelector('.match-game__card--left[data-key="1"]');
+    const wrongRight = dom.window.document.querySelector('.match-game__card--right[data-key="2"]');
+    match(dom, left, wrongRight);
+
+    const status = dom.window.document.querySelector('[data-match-status]');
+    assert.match(status.textContent, /Perdu/);
+
+    // The cards don't lock immediately — see onLose()'s comment — so the
+    // final wrong pair stays visibly marked for a couple of seconds before
+    // the page locks and navigates away.
+    mock.timers.tick(2000);
+
+    const cards = [...dom.window.document.querySelectorAll('.match-game__card')];
+    assert.ok(cards.every((el) => el.classList.contains('is-locked')));
+  } finally {
+    mock.timers.reset();
+  }
 });

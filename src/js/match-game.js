@@ -1,10 +1,13 @@
 // Reusable "matching" game: two columns of images — left and right — where
 // each left image has exactly one correct partner in the right column.
-// The player drags from a left image to its matching right image with the
-// mouse (or a finger), drawing a coloured line between them. Dropping on
-// the right partner keeps the line in place and locks both images; dropping
-// on the wrong one shows a brief alert banner and counts as an error. Only
-// a limited number of wrong tries are allowed for the whole game.
+// The player clicks an image, in either column, to select it, then moves
+// the mouse (or finger) — a coloured line follows the pointer — and clicks
+// an image on the other side to confirm the pair. Confirming the correct
+// partner keeps the line in place and locks both images; confirming the
+// wrong one shows a brief alert banner and counts as an error. Clicking the
+// selected image again (or another image on the same side) cancels/replaces
+// the selection. Only a limited number of wrong tries are allowed for the
+// whole game.
 //
 // Any element opting in with `data-js="match-game"` gets both columns
 // built and wired up automatically — no per-page JS required, the same
@@ -16,9 +19,9 @@
 //   data-match-board     wraps both columns and the SVG overlay the lines
 //                        are drawn on (defaults to the container itself)
 //   data-match-status    status text (errors left / win / lose)
-//   data-match-alert     a distinct message shown only while a wrong match
-//                        is fresh, the same convention as
-//                        js/snake-game.js's data-snake-alert
+//   data-match-alert     optional, kept hidden by this game — wrong
+//                         matches are only shown via the cross-marked,
+//                         zoomed-in cards (see markWrong), not a banner
 //
 // The pairs live on the page itself, as a hidden source list (never
 // removed, just read from — the same "declare content in markup, let the
@@ -84,7 +87,7 @@ export function initMatchGame() {
     let errors = 0;
     let over = false;
     let solved = new Set();
-    let pending = null; // { key, el, pointerId } while a line is being dragged
+    let pending = null; // { key, el } while a left image is selected, waiting for a right click
 
     // An SVG overlay, positioned over the board, used to draw both the
     // in-progress drag line and every confirmed match — one <line> per
@@ -101,18 +104,47 @@ export function initMatchGame() {
     dragLine.setAttribute('hidden', 'true');
     svg.appendChild(dragLine);
 
+    // A win overlay, covering the whole board with a green tint and a
+    // "Gagné" message once every pair is matched — hidden the rest of the
+    // time, built once and reused across replays (same convention as the
+    // SVG overlay above).
+    let winOverlay = board.querySelector('[data-match-win-overlay]');
+    if (!winOverlay) {
+      winOverlay = document.createElement('div');
+      winOverlay.setAttribute('data-match-win-overlay', '');
+      winOverlay.classList.add('match-game__win-overlay');
+      winOverlay.textContent = 'Gagné !';
+      winOverlay.hidden = true;
+      board.appendChild(winOverlay);
+    }
+
     const leftButtons = new Map();
     const rightButtons = new Map();
 
+    const leftOrder = shuffle(pairs);
+    // Shuffle the right column independently, so pairs don't line up side by
+    // side with their left-column counterpart (a "derangement" relative to
+    // leftOrder). Reshuffling until no row matches works fine for the small
+    // pair counts these games use; with fewer than two pairs a derangement
+    // is impossible, so just keep whatever shuffle() produced.
+    let rightOrder = shuffle(pairs);
+    if (pairs.length > 1) {
+      let attempts = 0;
+      while (rightOrder.some((pair, index) => pair.key === leftOrder[index].key) && attempts < 100) {
+        rightOrder = shuffle(pairs);
+        attempts += 1;
+      }
+    }
+
     leftColumn.innerHTML = '';
-    shuffle(pairs).forEach((pair) => {
+    leftOrder.forEach((pair) => {
       const button = createImageButton(pair.key, pair.leftSrc, pair.leftAlt, 'left');
       leftButtons.set(pair.key, button);
       leftColumn.appendChild(button);
     });
 
     rightColumn.innerHTML = '';
-    shuffle(pairs).forEach((pair) => {
+    rightOrder.forEach((pair) => {
       const button = createImageButton(pair.key, pair.rightSrc, pair.rightAlt, 'right');
       rightButtons.set(pair.key, button);
       rightColumn.appendChild(button);
@@ -137,78 +169,81 @@ export function initMatchGame() {
       button.dataset.side = side;
       button.innerHTML = `<img src="${src}" alt="${alt}" class="match-game__image" draggable="false">`;
 
-      button.addEventListener('pointerdown', (event) => onPointerDown(event, button, side));
+      button.addEventListener('click', (event) => onCardClick(event, button, side));
       // Belt-and-braces alongside `draggable="false"` above and the CSS
       // `user-drag`/`user-select: none` rules — without this, some
       // browsers still let the mouse "select" or start a native image drag
-      // on the <img> instead of triggering our own pointer-based drag.
+      // on the <img>.
       button.addEventListener('dragstart', (event) => event.preventDefault());
       return button;
     }
 
-    function onPointerDown(event, button, side) {
+    function onCardClick(event, button, side) {
       if (over || button.classList.contains('is-solved')) return;
-      // Dragging always starts from the left column — clicking a right
-      // image first does nothing, matching the "drag from left to right"
-      // instruction this game is built around.
-      if (side !== 'left') return;
 
-      event.preventDefault();
-      pending = { key: button.dataset.key, el: button, pointerId: event.pointerId };
+      // Clicking a card always clears its own stale "wrong" mark right
+      // away, rather than making the player wait out the rest of
+      // markWrong's 2-second timeout before it can be selected again.
+      clearWrong(button);
+
+      if (pending && pending.side === side) {
+        // Clicking another card on the same side as the current selection:
+        // re-selecting the same card cancels it, any other card replaces
+        // it as the new pending selection.
+        if (pending.el === button) {
+          cancelPending();
+        } else {
+          cancelPending();
+          selectCard(button, side);
+        }
+        return;
+      }
+
+      if (pending) {
+        // Clicking a card on the opposite side attempts the match,
+        // regardless of which side the selection started from.
+        const other = pending.el;
+        const otherSide = pending.side;
+        cancelPending();
+        const leftButton = otherSide === 'left' ? other : button;
+        const rightButton = otherSide === 'left' ? button : other;
+        onDrop(leftButton, rightButton);
+        return;
+      }
+
+      selectCard(button, side);
+    }
+
+    // Selecting an image starts (or replaces) the pending match: the drag
+    // line appears pinned to it and follows the pointer until a card on
+    // the other side is clicked. Clicking the already-selected image again
+    // cancels the selection instead of restarting it. Selection can start
+    // from either column.
+    function selectCard(button, side) {
+      pending = { key: button.dataset.key, el: button, side };
       button.classList.add('is-dragging');
       dragLine.setAttribute('stroke', randomColor());
       dragLine.removeAttribute('hidden');
-      positionDragLine(button, event.clientX, event.clientY);
 
-      // Pointer capture keeps move/up events coming to this button even once
-      // the pointer strays outside it (or outside the window entirely) —
-      // without it, releasing the mouse button outside the document (e.g.
-      // over the browser chrome, or after the cursor left the viewport)
-      // never fires `pointerup` at all, leaving the drag line stuck on
-      // screen forever. `pointercancel` (e.g. the OS interrupting the
-      // gesture) gets the same cleanup as a plain release with no target.
-      if (button.setPointerCapture) {
-        try {
-          button.setPointerCapture(event.pointerId);
-        } catch {
-          // Ignore — capture is a best-effort enhancement.
-        }
-      }
+      // Start the line at the selected image's own centre (zero length)
+      // until the pointer actually moves.
+      const rect = button.getBoundingClientRect();
+      positionDragLine(button, rect.left + rect.width / 2, rect.top + rect.height / 2);
 
-      const onMove = (moveEvent) => positionDragLine(button, moveEvent.clientX, moveEvent.clientY);
-      const onUp = (upEvent) => {
-        button.removeEventListener('pointermove', onMove);
-        button.removeEventListener('pointerup', onUp);
-        button.removeEventListener('pointercancel', onUp);
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        finishDrag(upEvent);
-      };
-      button.addEventListener('pointermove', onMove);
-      button.addEventListener('pointerup', onUp);
-      button.addEventListener('pointercancel', onUp);
-      // Fallbacks in case capture isn't supported (e.g. in tests) — the
-      // drag still follows the pointer and the release is still caught as
-      // long as both happen over the window.
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
+      document.addEventListener('pointermove', onPointerMove);
     }
 
-    function finishDrag(event) {
-      dragLine.setAttribute('hidden', 'true');
+    function cancelPending() {
       if (!pending) return;
-
-      const left = pending.el;
-      left.classList.remove('is-dragging');
-
-      const target = typeof document.elementsFromPoint === 'function'
-        ? document
-            .elementsFromPoint(event.clientX, event.clientY)
-            .find((el) => el.classList && el.classList.contains('match-game__card--right'))
-        : null;
-
+      pending.el.classList.remove('is-dragging');
+      dragLine.setAttribute('hidden', 'true');
+      document.removeEventListener('pointermove', onPointerMove);
       pending = null;
-      if (!over && target) onDrop(left, target);
+    }
+
+    function onPointerMove(event) {
+      if (!pending) return;
+      positionDragLine(pending.el, event.clientX, event.clientY);
     }
 
     function onDrop(leftButton, rightButton) {
@@ -238,11 +273,7 @@ export function initMatchGame() {
 
     function onWrongMatch(leftButton, rightButton) {
       errors += 1;
-      [leftButton, rightButton].forEach((el) => {
-        el.classList.add('is-wrong');
-        setTimeout(() => el.classList.remove('is-wrong'), 500);
-      });
-      showAlert('Ce ne sont pas les bonnes images — réessaie !');
+      [leftButton, rightButton].forEach((el) => markWrong(el));
 
       if (errors >= maxErrors) {
         onLose();
@@ -251,11 +282,35 @@ export function initMatchGame() {
       }
     }
 
+    // A wrong match stays marked (cross, zoomed in) on both cards for 1
+    // second — long enough for the player to get a clear look at which two
+    // images didn't go together — then clears automatically. Re-clicking a
+    // still-marked card (see onCardClick) clears it right away instead of
+    // waiting out the rest of the delay.
+    const wrongCleanup = new WeakMap();
+    function markWrong(el) {
+      clearWrong(el);
+      el.classList.add('is-wrong');
+      const timeoutId = setTimeout(() => clearWrong(el), 1000);
+      wrongCleanup.set(el, timeoutId);
+    }
+
+    function clearWrong(el) {
+      el.classList.remove('is-wrong');
+      const timeoutId = wrongCleanup.get(el);
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        wrongCleanup.delete(el);
+      }
+    }
+
     function onWin() {
       over = true;
+      cancelPending();
       lockAll();
       setStatus(`Bravo, toutes les paires sont trouvées ! 🎉`);
       hideAlert();
+      winOverlay.hidden = false;
 
       if (preview) {
         SiteGameUI.goToGameEnd('victory');
@@ -268,18 +323,29 @@ export function initMatchGame() {
 
     function onLose() {
       over = true;
-      lockAll();
+      cancelPending();
       setStatus(`Perdu ! Tu as fait ${maxErrors} erreurs.`);
       game.dispatchEvent(new CustomEvent('match-game:lost', { bubbles: true }));
 
-      if (preview) {
-        SiteGameUI.goToGameEnd('defeat');
-        return;
-      }
+      // Give the player a moment to actually see the final wrong pair
+      // still zoomed in/crossed out from markWrong before leaving the
+      // page. `over` already blocks further play, so locking the cards
+      // (which sets `pointer-events: none`) can wait too — doing it now
+      // would make the browser treat the currently-pointed-at card as
+      // instantly left, clearing its wrong state right away instead of
+      // after the pause.
+      setTimeout(() => {
+        lockAll();
 
-      SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
-      SitePageFade.fadeOut();
-      SiteGameUI.goToDefeat();
+        if (preview) {
+          SiteGameUI.goToGameEnd('defeat');
+          return;
+        }
+
+        SiteCookie.setGame(storageKey, { date: SiteDate.todaySlug(), failed: true });
+        SitePageFade.fadeOut();
+        SiteGameUI.goToDefeat();
+      }, 1000);
     }
 
     function lockAll() {
@@ -289,14 +355,6 @@ export function initMatchGame() {
 
     function setStatus(message) {
       if (status) status.textContent = message;
-    }
-
-    function showAlert(message) {
-      if (!alertEl) return;
-      alertEl.textContent = message;
-      alertEl.hidden = false;
-      clearTimeout(alertEl._matchTimeout);
-      alertEl._matchTimeout = setTimeout(() => hideAlert(), 1500);
     }
 
     function hideAlert() {
@@ -351,9 +409,9 @@ export function initMatchGame() {
     return result;
   }
 
-  // A fresh, reasonably readable colour for every drag — picked anew each
-  // time a drag starts (see onPointerDown), rather than the line always
-  // being the same fixed colour.
+  // A fresh, reasonably readable colour for every selection — picked anew
+  // each time an image is selected (see selectCard), rather than the
+  // line always being the same fixed colour.
   function randomColor() {
     const hue = Math.floor(Math.random() * 360);
     return `hsl(${hue}, 80%, 45%)`;

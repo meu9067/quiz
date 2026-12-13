@@ -1,6 +1,6 @@
 // Matching game: two columns of images connected by drawn lines, one line
-// per correct drag-and-drop match, plus the brief error flash and alert
-// banner shown on a wrong match.
+// per correct match, plus the cross-marked, zoomed-in error state shown for
+// a couple of seconds on a wrong match, and the alert banner.
 @use '../abstracts/variables' as *;
 @use '../mixins/breakpoints' as *;
 
@@ -79,6 +79,26 @@
   }
 }
 
+.match-game__win-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba($color-success, 0.35);
+  border-radius: $radius-md;
+  color: $color-white;
+  font-size: $font-size-xl;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 .match-game__card {
   position: relative;
   width: 100px;
@@ -93,11 +113,17 @@
   user-select: none;
   -webkit-user-select: none;
   transition: border-color 0.2s ease, transform 0.15s ease;
-  &:hover {
-    transform: scale(1.8);
-    transition: transform 0.15s ease;
-    z-index:10;
-    position:relative;
+  // Real hover only — guarding behind `(hover: hover)` keeps this zoom from
+  // getting "stuck" on touch devices, where tapping a card (to select it)
+  // can leave the browser simulating `:hover` on it indefinitely, since
+  // there's no real pointer to later leave with.
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      transform: scale(1.8);
+      transition: transform 0.15s ease;
+      z-index: 10;
+      position: relative;
+    }
   }
   @include below-mobile {
     max-width: 80px;
@@ -108,7 +134,7 @@
   }
 
   &--right {
-    cursor: default;
+    cursor: pointer;
   }
 }
 
@@ -124,32 +150,42 @@
 }
 
 .match-game__card.is-dragging {
-  border-color: $color-coral;
-  transform: scale(1.03);
+  border-color: $color-success;
+  transform: scale(1.8);
+  z-index: 10;
+  position: relative;
 }
 
 .match-game__card.is-solved {
   border-color: $color-success;
   cursor: default;
+
+  &:hover {
+    transform: scale(1);
+  }
 }
 
 .match-game__card.is-wrong {
   border-color: $color-danger;
-  animation: match-game-shake 0.5s ease;
+  transform: scale(1.8);
+  z-index: 10;
+  position: relative;
+
+  &::after {
+    content: '✕';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    font-weight: 700;
+    color: $color-danger;
+    background: rgba($color-white, 0.6);
+    border-radius: $radius-md;
+  }
 }
 
 .match-game__card.is-locked {
   pointer-events: none;
-}
-
-@keyframes match-game-shake {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-4px);
-  }
-  75% {
-    transform: translateX(4px);
-  }
 }
