@@ -1,0 +1,24 @@
+<section data-js="match-game" class="match-game" data-match-max-errors="5" data-match-storage-key="match-11-24">
+    <h2>À CHACUN SON HAMEÇON !</h2>
+    <p>Relie chaque souvenir de famille (à gauche) à son leurre de pêche (à droite) en faisant glisser une ligne de la souris entre les deux. Tu as droit à 5 erreurs !</p>
+
+    <p data-match-status></p>
+    <p data-match-alert role="alert" hidden></p>
+
+    <div class="match-game__board" data-match-board>
+        <div class="match-game__column" data-match-left></div>
+        <div class="match-game__column" data-match-right></div>
+    </div>
+
+    <div data-match-pairs hidden>
+        <div data-key="papi" data-left-src="/images/match/PAPI.jpg" data-left-alt="Papi autrefois" data-right-src="/images/match/PAPI-current.png" data-right-alt="Papi aujourd'hui"></div>
+        <div data-key="arthur" data-left-src="/images/match/ARTHUR.jpg" data-left-alt="Arthur autrefois" data-right-src="/images/match/ARTHUR-current.png" data-right-alt="Arthur aujourd'hui"></div>
+        <div data-key="amelia" data-left-src="/images/match/AMELIA.png" data-left-alt="Amelia autrefois" data-right-src="/images/match/AMELIA-current.png" data-right-alt="Amelia aujourd'hui"></div>
+        <div data-key="mathis" data-left-src="/images/match/MATHIS.png" data-left-alt="Mathis autrefois" data-right-src="/images/match/MATHIS-current.png" data-right-alt="Mathis aujourd'hui"></div>
+        <div data-key="remy" data-left-src="/images/match/REMY.jpg" data-left-alt="Remy autrefois" data-right-src="/images/match/REMY-current.png" data-right-alt="Remy aujourd'hui"></div>
+        <div data-key="maxime" data-left-src="/images/match/MAXIME.jpg" data-left-alt="Maxime autrefois" data-right-src="/images/match/MAXIME-current.png" data-right-alt="Maxime aujourd'hui"></div>
+        <div data-key="marie" data-left-src="/images/match/MARIE.png" data-left-alt="Marie autrefois" data-right-src="/images/match/MARIE-match.png" data-right-alt="Marie aujourd'hui"></div>
+    </div>
+</section>
+
+{{> win-form-wrapper id="match" heading="Bravo, toutes les paires sont trouvées ! 🎉" form=formsByName.dayMatch1124}}
