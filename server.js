@@ -210,6 +210,7 @@ const GAME_TITLES = {
   'picture-quiz': 'Quiz photo (grille)',
   labyrinth: 'Jeu du labyrinthe',
   snake: 'Jeu du serpent (Toblerone)',
+  match: 'Jeu des paires (pêche)',
 };
 
 function gameTitle(name) {

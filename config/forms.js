@@ -297,6 +297,10 @@ const games = {
 		successMessage: 'Bien croqué — ta victoire a été enregistrée !',
 	}),
 
+	matchClaim: (page, victoryAward) => claimForm(page, victoryAward, {
+		successMessage: 'Bien relié — ta victoire a été enregistrée !',
+	}),
+
 	// Multiple-choice quiz, shown 3 at a time (see multiRadioQuiz() above and
 	// js/quiz-pagination.js) — only 6 of the questions need to be right to
 	// win. Mixes plain radio questions with one image-choice question
@@ -398,6 +402,7 @@ const days = {
 			'<p>Et un des 3 messages TRÈS IMPORTANTS laissés par votre grand-père avant de partir et qu\'il ne faudra jamais oublier (et noter dans son carnet) était :</p><p>RESTEZ TOUJOURS SOUDÉS</p><p>Il était très clair là-dessus. Alors on va tâcher de tout faire pour se retrouver le plus souvent possible, avec Granny, les tontons et tatas et les cousins qu\'on adore. OK ?!</p><p>Et en attendant cette réunion de famille qui commence, le jeu d\'aujourd\'hui sera donc... d\'aller à la pêche aux Bonte !</p>'},
 	dayCatch1128: {day: '11-28', award: 'N', game: 'catchClaim', introText: '<p>Des bonbons tombent du ciel... mais attention, du charbon aussi !</p><p>Fais glisser le sac de Papi de gauche à droite pour attraper 15 bonbons. Si tu attrapes du charbon plus de trois fois, c\'est perdu !</p>'},
 	daySnake1123: {day: '11-23', award: 'W', game: 'snakeClaim'},
+	dayMatch1124: {day: '11-24', award: 'D', game: 'matchClaim'},
 	day1130: {day: '11-30', award: 'Q', game: 'multipleChoiceQuiz'},
 
 	day1201: {day: '12-01', award: 'E', game: 'charlesQuiz', introText: '<p>Aujourd’hui on va parler d’un saint homme que Papi admirait énormément. </p> <p> Il fait partie de ce que l’on peut appeler les “7 guides spirituels de Papi” et aujourd’hui c’est justement sa fête ! Quand tu auras deviné de qui il s’agit,  demande à tes parents de te raconter ce qu’ils savent de lui et ses points communs avec Papifou.</p>'},
@@ -417,7 +422,7 @@ const days = {
 	day1215: {day: '12-15', award: 'V'},
 	day1216: {day: '12-16', award: 'I', game: 'craneClaim'},
 	day1217: {day: '12-17', award: 'E'},
-	day1218: {day: '12-18', award: 'X', game: 'rebusQuiz'},
+	day1218: {day: '12-18', award: ' X', game: 'rebusQuiz'},
 	day1219: {day: '12-19', award: 'J'},
 };
 
@@ -441,6 +446,7 @@ const GAME_LABELS = {
 	fishingClaim: 'Jeu de la pêche',
 	catchClaim: 'Jeu du sac à bonbons',
 	snakeClaim: 'Jeu du serpent (Toblerone)',
+	matchClaim: 'Jeu des paires (pêche)',
 	multipleChoiceQuiz: 'Quiz à choix multiples',
 };
 
