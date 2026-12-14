@@ -419,7 +419,7 @@ const days = {
 	day1212: {day: '12-12', award: 'R', game: 'flappyClaim', introText:'<p>Papifou a toujours eu une énergie incroyable. Rien ne l\'arrêtait, que ce soit pour construire des terrasses à Ifourir, pour monter des sommets de 4000 mètres ou pour aller au bout de ce qu\'il avait en tête.</p><p>Montre donc à notre cher Hamilton que toi aussi tu as hérité de cette force de vie ! Clique plusieurs fois sans t\'arrêter sur lui pour l\'amener à la victoire, et ne le lâche surtout pas !</p>'},
 	day1213: {day: '12-13', award: 'O', game: 'dropClaim', introText:'<p>Papifou adorait aller au restaurant, il était d\'ailleurs souvent le premier assis, avec sa canne et son chapeau posés sur la chaise et quelques donnes de bridge posées sur la table...</p><p>Essaie de te rappeler ce que papi commandait le plus souvent et sers-lui dans l\'assiette sans te tromper pour récupérer la lettre du jour !</p>'},
 	day1214: {day: '12-14', award: 'M', game: 'hangmanClaim', introText: '<p>Papifou souriait tout le temps sur les photos, même quand il était bébé !</p><p>Sauras-tu le reconnaître quand il était tout petit sur une photo ? Et d\'autres membres de ta famille aussi ???</p>'},
-	day1215: {day: '12-15', award: 'V'},
+	day1215: {day: '12-15', award: 'V', game: 'labyrinth', introText: '<p>Tu sais quel était le meilleur ami berbère de Brahim ? Note son prénom dans ton carnet et aujourd\'hui pour récupérer la prochaine lettre, fais en sorte que Papi le retrouve, maintenant qu\'ils sont tous les deux au Ciel !</p><p>Tu vas sûrement y arriver, in Challah !</p>'},
 	day1216: {day: '12-16', award: 'I', game: 'craneClaim'},
 	day1217: {day: '12-17', award: 'E'},
 	day1218: {day: '12-18', award: ' X', game: 'rebusQuiz'},

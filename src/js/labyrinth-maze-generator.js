@@ -23,6 +23,23 @@
 // land on the base row's two bottom corners, since that's the one row
 // guaranteed to reach both the left and right edges.
 //
+// Optional `topDetour` (default false — a no-op): forces the entrance
+// (bottom-left) and exit (bottom-right) into the grid's bottom third, and
+// forbids any direct left/right crossing between the two halves within
+// that bottom third (see the vertical barrier built in neighborsOf()
+// below) — the only way between the two halves is up through the
+// unrestricted top two-thirds of the grid and back down the other side.
+// Since the backtracker still visits every cell exactly once regardless of
+// which neighbor links are available to it, this stays a perfect maze (one
+// unique path overall) — it's just that the single path between entrance
+// and exit is now guaranteed to detour through the top two-thirds instead
+// of potentially staying low the whole way. Combines fine with `braid`
+// (reusing the same neighborsOf(), braided loops still can't cross the
+// barrier either) but is only meaningful for `shape: 'rectangle'` — a
+// triangle's bottom row is already its one and only row spanning the full
+// width, so forcing entrance/exit onto it is a no-op shape-wise, and the
+// barrier would simply run along both of the triangle's base corners.
+//
 // Optional `braid` (0-1, default 0 — a no-op): a "perfect" maze has exactly
 // one path between any two cells, which also means every dead end really is
 // a dead end, and the route from entrance to exit is entirely fixed. After
@@ -96,8 +113,17 @@ function createShapeTest(shape, cols, rows) {
 // pass mulberry32(seed) above for a reproducible layout. `shape` defaults
 // to 'rectangle'; pass 'triangle' for a pyramid-shaped maze (see
 // createShapeTest() above). `braid` defaults to 0 (no-op); see the doc
-// comment above for what it does.
-export function generateMaze({ cols, rows, cellSize, rng = Math.random, shape = 'rectangle', braid = 0 }) {
+// comment above for what it does. `topDetour` defaults to false (no-op);
+// see its doc comment above too.
+export function generateMaze({
+  cols,
+  rows,
+  cellSize,
+  rng = Math.random,
+  shape = 'rectangle',
+  braid = 0,
+  topDetour = false,
+}) {
   const isActive = createShapeTest(shape, cols, rows);
   const cells = [];
   for (let row = 0; row < rows; row += 1) {
@@ -108,12 +134,31 @@ export function generateMaze({ cols, rows, cellSize, rng = Math.random, shape = 
     cells.push(line);
   }
 
+  // See the `topDetour` doc comment above — null (the default) leaves
+  // neighborsOf() below completely unrestricted, same as before this was
+  // added. Rounded so a tiny grid (e.g. 2 rows) never ends up with a
+  // "bottom third" bigger than the grid itself.
+  const barrierRowStart = topDetour ? rows - Math.max(1, Math.round(rows / 3)) : null;
+  // The two active halves split at the middle column — barrierCol is the
+  // first column of the right half, so the forbidden link is the one
+  // between column barrierCol - 1 (last column of the left half) and
+  // barrierCol itself.
+  const barrierCol = topDetour ? Math.floor(cols / 2) : null;
+
   function neighborsOf(row, col) {
     const list = [];
     if (row > 0 && isActive(row - 1, col)) list.push([row - 1, col, 'top', 'bottom']);
     if (row < rows - 1 && isActive(row + 1, col)) list.push([row + 1, col, 'bottom', 'top']);
-    if (col > 0 && isActive(row, col - 1)) list.push([row, col - 1, 'left', 'right']);
-    if (col < cols - 1 && isActive(row, col + 1)) list.push([row, col + 1, 'right', 'left']);
+    // Only rows at/below barrierRowStart are split by the barrier — above
+    // it, every row stays fully open left-to-right, which is exactly what
+    // lets a path cross from one half to the other up there.
+    const barriered = barrierRowStart !== null && row >= barrierRowStart;
+    if (col > 0 && isActive(row, col - 1) && !(barriered && col === barrierCol)) {
+      list.push([row, col - 1, 'left', 'right']);
+    }
+    if (col < cols - 1 && isActive(row, col + 1) && !(barriered && col === barrierCol - 1)) {
+      list.push([row, col + 1, 'right', 'left']);
+    }
     return list;
   }
 
@@ -184,8 +229,10 @@ export function generateMaze({ cols, rows, cellSize, rng = Math.random, shape = 
   // entrance/exit — randomized for variety. A triangle only reaches both
   // edges on its base (the last row), so that's the only valid choice
   // there — using its two bottom corners, like a real mountain maze.
-  const entranceRow = shape === 'triangle' ? rows - 1 : Math.floor(rng() * rows);
-  const exitRow = shape === 'triangle' ? rows - 1 : Math.floor(rng() * rows);
+  // `topDetour` also pins both to the bottom row — see its doc comment
+  // above — since that's the row the barrier actually splits.
+  const entranceRow = topDetour || shape === 'triangle' ? rows - 1 : Math.floor(rng() * rows);
+  const exitRow = topDetour || shape === 'triangle' ? rows - 1 : Math.floor(rng() * rows);
   cells[entranceRow][0].left = false;
   cells[exitRow][cols - 1].right = false;
 

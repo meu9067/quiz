@@ -43,6 +43,10 @@
 //   data-labyrinth-dot      the grabbable ball (starts at the maze's entrance;
 //                           needs tabindex="0" to be keyboard-focusable)
 //   data-labyrinth-goal     marker shown at the maze's exit once it's known
+//   data-labyrinth-win-overlay  optional full-field green "Gagné !" cover,
+//                           revealed on a win (see scss/components/
+//                           _labyrinth-game.scss) — purely visual, safe to
+//                           omit from a page's markup entirely
 //   data-labyrinth-status   text for instructions and the attempt count
 //   data-labyrinth-alert    prominent win/loss message (initially hidden)
 //
@@ -68,6 +72,13 @@
 //                                 forced path a plain carved maze has. See
 //                                 the `braid` doc comment in
 //                                 js/labyrinth-maze-generator.js.
+//   data-labyrinth-top-detour     "true" to force the entrance/exit onto the
+//                                 bottom row and block any direct crossing
+//                                 between its left and right halves down
+//                                 there — the only way across is up through
+//                                 the top two-thirds of the maze and back
+//                                 down the other side. See the `topDetour`
+//                                 doc comment in js/labyrinth-maze-generator.js.
 //   data-labyrinth-seed           text seeded into the maze's layout (any
 //                                 string) — defaults to the storage key
 //                                 (see data-labyrinth-storage-key below),
@@ -163,8 +174,9 @@ function readMazeConfig(dataset, storageKey) {
   const wallsWeight = readNumber(dataset, 'labyrinthWallsWeight', DEFAULT_WALLS_WEIGHT);
   const shape = dataset.labyrinthShape === 'triangle' ? 'triangle' : 'rectangle';
   const braid = readNumber(dataset, 'labyrinthBraid', 0);
+  const topDetour = dataset.labyrinthTopDetour === 'true';
   const seed = hashStringToSeed(resolveSeedString(dataset, storageKey));
-  const generated = generateMaze({ cols, rows, cellSize, rng: mulberry32(seed), shape, braid });
+  const generated = generateMaze({ cols, rows, cellSize, rng: mulberry32(seed), shape, braid, topDetour });
   // A canvas stroke straddles its path, half the lineWidth on each side —
   // so the outer boundary walls (drawn exactly along the maze's own edges,
   // at x/y 0 and width/height) would have their outward half clipped off
@@ -244,8 +256,23 @@ function dotTouchesWall(sampler, point) {
   const rimPoints = 8;
   for (let i = 0; i < rimPoints; i += 1) {
     const angle = (i / rimPoints) * Math.PI * 2;
-    const x = point.x + Math.cos(angle) * DOT_RADIUS;
-    const y = point.y + Math.sin(angle) * DOT_RADIUS;
+    // Clamped into the canvas instead of left to drift past its edge —
+    // isWall() treats anything off-canvas as a wall (see its own doc
+    // comment), which is correct for the ball's own center (always kept
+    // in bounds by pointFromEvent/the keyboard handler) but wrong for a
+    // rim sample: a ball centered within DOT_RADIUS of the canvas edge
+    // (easy to reach right at the entrance/exit gaps, which sit on that
+    // same edge) would otherwise always have at least one rim point
+    // land outside the canvas and get auto-flagged as touching a wall,
+    // even over an actually-open gap — and once the ball is parked at
+    // such a spot, every further move re-checks that same false
+    // positive first and is rejected, making the ball look stuck.
+    // Clamping instead reads the real pixel at the canvas edge, which is
+    // only ever a genuine wall where one is actually drawn (the outer
+    // boundary stroke occupies a solid band well inside the canvas, not
+    // just its mathematical edge — see createMazeSampler()'s padding).
+    const x = Math.min(sampler.width - 1, Math.max(0, point.x + Math.cos(angle) * DOT_RADIUS));
+    const y = Math.min(sampler.height - 1, Math.max(0, point.y + Math.sin(angle) * DOT_RADIUS));
     if (sampler.isWall(x, y)) return true;
   }
   return false;
@@ -284,6 +311,7 @@ export function initLabyrinthGame() {
     const goal = game.querySelector('[data-labyrinth-goal]');
     const status = game.querySelector('[data-labyrinth-status]');
     const alert = game.querySelector('[data-labyrinth-alert]');
+    const winOverlay = game.querySelector('[data-labyrinth-win-overlay]');
     if (!field || !dot) return;
 
     const storageKey = game.dataset.labyrinthStorageKey || `labyrinth-${location.pathname}`;
@@ -400,6 +428,7 @@ export function initLabyrinthGame() {
       const colsInput = controls.querySelector('[data-labyrinth-cols-input]');
       const rowsInput = controls.querySelector('[data-labyrinth-rows-input]');
       const shapeInput = controls.querySelector('[data-labyrinth-shape-input]');
+      const topDetourInput = controls.querySelector('[data-labyrinth-top-detour-input]');
       const reloadButton = controls.querySelector('[data-labyrinth-reload]');
 
       // Prefill the controls with whatever this maze actually started with,
@@ -407,6 +436,7 @@ export function initLabyrinthGame() {
       if (colsInput) colsInput.value = String(readNumber(game.dataset, 'labyrinthCols', DEFAULT_COLS));
       if (rowsInput) rowsInput.value = String(readNumber(game.dataset, 'labyrinthRows', DEFAULT_ROWS));
       if (shapeInput) shapeInput.value = game.dataset.labyrinthShape === 'triangle' ? 'triangle' : 'rectangle';
+      if (topDetourInput) topDetourInput.checked = game.dataset.labyrinthTopDetour === 'true';
 
       reloadButton?.addEventListener('click', () => {
         // Clamped to sane bounds — an empty or wildly out-of-range input
@@ -419,6 +449,7 @@ export function initLabyrinthGame() {
           game.dataset.labyrinthRows = String(Math.min(40, Math.max(4, parseInt(rowsInput.value, 10) || DEFAULT_ROWS)));
         }
         if (shapeInput) game.dataset.labyrinthShape = shapeInput.value;
+        if (topDetourInput) game.dataset.labyrinthTopDetour = String(topDetourInput.checked);
         // A reload always carves a brand-new layout, even if the size/shape
         // selected is unchanged — that's the whole point of the button.
         game.dataset.labyrinthSeed = 'random';
@@ -443,6 +474,7 @@ export function initLabyrinthGame() {
       dragging = false;
       game.classList.remove('is-lost', 'is-won', 'is-hit', 'is-dragging');
       if (alert) alert.hidden = true;
+      if (winOverlay) winOverlay.hidden = true;
       if (status) status.textContent = `Tu as droit à ${maxAttempts} essais.`;
       setMeetScale(INTRO_MEET_SCALE);
 
@@ -547,6 +579,10 @@ export function initLabyrinthGame() {
       void dot.offsetWidth;
       dot.classList.add('labyrinth-win-bounce');
       if (status) status.textContent = 'Bravo ! Tu as traversé le labyrinthe ! 🎉';
+      // Covers the whole field with a green wash and "Gagné !" (see
+      // .labyrinth-win-overlay in scss/components/_labyrinth-game.scss),
+      // on top of (not instead of) the status text/alert below.
+      if (winOverlay) winOverlay.hidden = false;
       if (alert) {
         alert.hidden = false;
         alert.classList.remove('is-lost');

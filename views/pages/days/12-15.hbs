@@ -1,6 +1,27 @@
+<section
+        data-js="labyrinth-game"
+        data-labyrinth-max-attempts="3"
+        data-labyrinth-storage-key="labyrinth-12-17"
+        data-labyrinth-cols="22"
+        data-labyrinth-rows="12"
+        data-labyrinth-cell-size="126"
+        data-labyrinth-seed="random"
+        data-labyrinth-walls-weight="16"
+        data-labyrinth-shape="triangle"
+        data-labyrinth-top-detour="true"
+>
+    <h2>Traverse le labyrinthe jusqu'à Brahim !</h2>
+    <p>Clique et glisse la tête de papi (à gauche) et fais-le escalader le sommet de l'Atlas pour rejoindre Brahim qui l'attend de l'autre côté, sans toucher les bords !!! Tu as droit à 3 erreurs. Tu peux lâcher Papi à tout moment, il restera là où tu l'as posé et attendra gentiment que tu le reprennes pour l'emmener voir son copain !</p>
 
+    <div class="labyrinth-field" data-labyrinth-field>
+        <div class="labyrinth-goal" data-labyrinth-goal></div>
+        <div data-labyrinth-dot tabindex="0" role="button" aria-label="Boule du labyrinthe, déplaçable à la souris ou aux flèches du clavier"></div>
+        <button type="button" class="btn labyrinth-start" data-labyrinth-start>Commencer</button>
+        <div class="labyrinth-win-overlay" data-labyrinth-win-overlay hidden>Gagné !</div>
+    </div>
 
-<section>
-    <h2>Réclame la lettre du jour ! 🎁</h2>
-    {{> form formsByName.day1215}}
+    <p data-labyrinth-status role="status" aria-live="polite"></p>
+    <p data-labyrinth-alert role="alert" hidden></p>
 </section>
+
+{{> win-form-wrapper id="labyrinth" heading="Tu as trouvé la sortie ! 🎉" form=formsByName.day1215}}

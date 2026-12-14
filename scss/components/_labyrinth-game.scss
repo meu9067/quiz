@@ -86,7 +86,7 @@
   // `#ffffff5c`-backed "Papifou" label this replaces) so the maze's own
   // background photo (see .labyrinth-field above) still shows through
   // around the circular portrait.
-  background: url('/images/labyrinth/_TETE-PAPI.png') center / contain no-repeat;
+  background: url('/images/labyrinth/_TETE-BRAHIM.png') center / contain no-repeat;
   pointer-events: none;
   // Shown larger than normal before the run starts, and again once the
   // ball actually reaches it — see setMeetScale() in js/labyrinth-game.js,
@@ -103,7 +103,7 @@
   // be — `background-clip: content-box` below (together with the
   // transparent border that pads out the hit area) clips it down to just
   // this visible 14px circle, same as the plain color it replaces.
-  background: url('/images/labyrinth/_TETE-BRAHIM.png') center / contain no-repeat;
+  background: url('/images/labyrinth/_TETE-PAPI.png') center / contain no-repeat;
   // A larger invisible hit area than the visible 14px ball, so it stays
   // easy to grab on touch — see background-clip/border below, the same
   // trick as the image-choice circular badge uses to pad a hit area
@@ -213,6 +213,32 @@
 
   &.is-won .labyrinth-field {
     border-color: $color-success;
+  }
+}
+
+// Covers the whole field with a translucent green wash and a big "Gagné !"
+// once the ball reaches the exit — see handleWin() in js/labyrinth-game.js,
+// which unhides this. Sits above the canvas/ball/goal (z-index 20) so
+// nothing from the maze shows through more than the transparency allows.
+.labyrinth-win-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba($color-success, 0.55);
+  color: $color-white;
+  font-size: $font-size-xl;
+  font-weight: 700;
+  text-align: center;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+
+  [data-js='labyrinth-game'].is-won & {
+    opacity: 1;
   }
 }
 
