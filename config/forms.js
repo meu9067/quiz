@@ -422,7 +422,7 @@ const days = {
 	day1215: {day: '12-15', award: 'V', game: 'labyrinth', introText: '<p>Tu sais quel était le meilleur ami berbère de Brahim ? Note son prénom dans ton carnet et aujourd\'hui pour récupérer la prochaine lettre, fais en sorte que Papi le retrouve, maintenant qu\'ils sont tous les deux au Ciel !</p><p>Tu vas sûrement y arriver, in Challah !</p>'},
 	day1216: {day: '12-16', award: 'I', game: 'craneClaim'},
 	day1217: {day: '12-17', award: 'E'},
-	day1218: {day: '12-18', award: ' X', game: 'rebusQuiz'},
+	day1218: {day: '12-18', award: 'X', game: 'rebusQuiz'},
 	day1219: {day: '12-19', award: 'J'},
 };
 
