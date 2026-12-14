@@ -578,7 +578,6 @@ export function initLabyrinthGame() {
       dot.classList.remove('labyrinth-win-bounce');
       void dot.offsetWidth;
       dot.classList.add('labyrinth-win-bounce');
-      if (status) status.textContent = 'Bravo ! Tu as traversé le labyrinthe ! 🎉';
       // Covers the whole field with a green wash and "Gagné !" (see
       // .labyrinth-win-overlay in scss/components/_labyrinth-game.scss),
       // on top of (not instead of) the status text/alert below.
