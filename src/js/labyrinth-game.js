@@ -362,6 +362,17 @@ export function initLabyrinthGame() {
       dot.style.top = `${screen.y}px`;
     }
 
+    // Shared with reloadMaze() below and the resize handling further down —
+    // re-reads maze.goal every time rather than caching its screen position,
+    // so it can be called again whenever the field's own on-screen size
+    // changes.
+    function placeGoal() {
+      if (!goal) return;
+      const screen = toScreen(maze.goal);
+      goal.style.left = `${screen.x}px`;
+      goal.style.top = `${screen.y}px`;
+    }
+
     // How much bigger than normal both the ball and the goal marker are
     // drawn before the run starts (grabbing attention/introducing both
     // ends of the maze) and again once they actually meet on a win — see
@@ -380,14 +391,32 @@ export function initLabyrinthGame() {
     placeDot(maze.start);
 
     let sampler = createMazeSampler(maze, field);
-    if (goal) {
-      const screen = toScreen(maze.goal);
-      goal.style.left = `${screen.x}px`;
-      goal.style.top = `${screen.y}px`;
-    }
+    placeGoal();
     if (status) {
       status.textContent = `Tu as droit à ${maxAttempts} essais.`;
     }
+
+    // The field has no fixed pixel size of its own (see .labyrinth-field in
+    // scss/components/_labyrinth-game.scss — width: 100%, no max-width), so
+    // its actual on-screen size can change at any time: a window resize, a
+    // devtools panel opening, a zoom level change, a responsive breakpoint
+    // reflowing the page around it. toScreen()/placeDot()/placeGoal() all
+    // read field.clientWidth fresh every time they're called, so the *math*
+    // always stays correct — what doesn't happen on its own is calling them
+    // again. Without this, the ball and goal would stay painted at the
+    // pixel position computed for whatever size the field happened to be
+    // the last time either moved, silently drifting out of alignment with
+    // the (always freshly fluid) canvas underneath — on a big enough
+    // mismatch, visually right on top of a wall it isn't actually
+    // logically touching (currentPoint, the authoritative maze-space
+    // position, never itself changes from a resize). ResizeObserver (not a
+    // plain window 'resize' listener) so it also catches the field's own
+    // box changing for reasons that have nothing to do with the window
+    // itself, like a layout reflow from content elsewhere on the page.
+    new ResizeObserver(() => {
+      placeDot(currentPoint);
+      placeGoal();
+    }).observe(field);
 
     // Preview-only controls (columns, rows, shape, and a "reload" button) —
     // see views/pages/games/labyrinth.hbs. Day pages (views/pages/days/)
@@ -479,11 +508,7 @@ export function initLabyrinthGame() {
       setMeetScale(INTRO_MEET_SCALE);
 
       placeDot(maze.start);
-      if (goal) {
-        const screen = toScreen(maze.goal);
-        goal.style.left = `${screen.x}px`;
-        goal.style.top = `${screen.y}px`;
-      }
+      placeGoal();
 
       if (startButton) {
         startButton.hidden = false;
