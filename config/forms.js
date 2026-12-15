@@ -420,7 +420,7 @@ const days = {
 	day1213: {day: '12-13', award: 'O', game: 'dropClaim', introText:'<p>Papifou adorait aller au restaurant, il était d\'ailleurs souvent le premier assis, avec sa canne et son chapeau posés sur la chaise et quelques donnes de bridge posées sur la table...</p><p>Essaie de te rappeler ce que papi commandait le plus souvent et sers-lui dans l\'assiette sans te tromper pour récupérer la lettre du jour !</p>'},
 	day1214: {day: '12-14', award: 'M', game: 'hangmanClaim', introText: '<p>Papifou souriait tout le temps sur les photos, même quand il était bébé !</p><p>Sauras-tu le reconnaître quand il était tout petit sur une photo ? Et d\'autres membres de ta famille aussi ???</p>'},
 	day1215: {day: '12-15', award: 'V', game: 'labyrinth', introText: '<p>Tu sais quel était le meilleur ami berbère de Papifou ? Note son prénom dans ton carnet et pour récupérer la lettre du jour, fais en sorte que Papi le retrouve, maintenant qu\'ils sont tous les deux au Ciel !</p><p>Tu vas sûrement y arriver, in Challah !</p>'},
-	day1216: {day: '12-16', award: 'I', game: 'craneClaim'},
+	day1216: {day: '12-16', award: 'I', game: 'craneClaim', introText: '<p>La plus grande collection de Papifou c\'était... les JEUX DE SOCIÉTÉ !!!</p><p>Eh oui, il en avait tellement que ça débordait des placards... </p><p>Veux-tu l\'aider à les ranger ? En récompense tu auras une des dernières lettre pour résoudre la grande énigme finale de dimanche !</p>'},
 	day1217: {day: '12-17', award: 'E'},
 	day1218: {day: '12-18', award: 'X', game: 'rebusQuiz'},
 	day1219: {day: '12-19', award: 'J'},

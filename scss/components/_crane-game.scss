@@ -150,6 +150,16 @@
     z-index: 10;
     position: relative;
     margin: 0;
+
+    // Inside the field, covers it edge to edge instead of just filling its
+    // own flow box — a full green wash over the crane, base and stack
+    // reads as "you won" much more clearly than a banner squeezed in
+    // alongside them.
+    .crane-field & {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+    }
   }
 }
 

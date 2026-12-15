@@ -34,6 +34,10 @@
 //   data-crane-max-attempts  misses the player can make before a final loss
 //                            (default 2; blocks already stacked are kept
 //                            across a miss)
+//   data-crane-win-count     blocks needed to win (default 5)
+//   data-crane-random-order  shuffles data-crane-images once per load, so
+//                            each attempt stacks the games in a different
+//                            order instead of always the same sequence.
 //   data-crane-storage-key   remembers a final loss across refreshes (defaults
 //                            to `crane-<path>`, derived from the URL, like
 //                            the other day games). Uses the shared SiteCookie
@@ -41,21 +45,22 @@
 //   data-crane-image         single image URL shown on every block, instead
 //                            of the plain amber block (as a CSS background
 //                            image, covering and centered). The block's
-//                            width/height ratio matches this image exactly
-//                            (width stays fixed, height follows the image).
+//                            width/height ratio matches this image exactly.
 //   data-crane-images        comma-separated list of image URLs, one per
 //                            block position (1st block gets the 1st image,
 //                            2nd block the 2nd, etc.); the list cycles if
 //                            there are fewer images than blocks to place.
 //                            Takes priority over data-crane-image. Each
-//                            block keeps the shared block width but takes
-//                            its own height from its own image's exact
-//                            aspect ratio, so a tall image yields a tall
-//                            block and a wide image a short one. If the
-//                            full 5-block stack would be taller than the
-//                            field, the shared block width (and so every
-//                            block's height) is scaled down to fit —
-//                            without changing any block's actual ratio.
+//                            block takes its own width and height straight
+//                            from its own image's exact natural size (so a
+//                            wide image yields a wide, short block and a
+//                            narrow one a narrow, tall block — real game
+//                            boxes aren't all the same footprint), scaled
+//                            by one shared factor so relatively bigger
+//                            images still render bigger. If the full stack
+//                            would be taller than the field, that shared
+//                            scale is reduced to fit — without changing any
+//                            block's actual ratio relative to the others.
 //
 // On five successful drops, `SiteGameUI.revealWinForm('crane')` unhides
 // `#crane-form-wrapper` (rendered by win-form-wrapper.hbs); no loss is saved
@@ -74,6 +79,13 @@ import { SitePageFade } from './site-page-fade.js';
 // scss/components/_crane-game.scss.
 const FALL_DURATION_MS = 900;
 const SWAY_PERIOD_MS = 1400;
+// Period of the base's own side-to-side sway, used only when
+// `data-crane-moving-base="true"` is set on the container (see
+// `data-crane-base` on .crane-base). Deliberately a multiple of
+// SWAY_PERIOD_MS so the base visibly drifts slower than the crane rather
+// than racing it — the whole point of the moving-base variant is that the
+// player has to track two independent rhythms instead of one.
+const BASE_SWAY_PERIOD_MS = SWAY_PERIOD_MS * 3;
 // Peak tilt the held block swings to, in degrees, as it travels — like a
 // real block hanging off a cable rather than one rigidly glued to the
 // carriage. Derived from the sway's velocity (a cosine, 90° out of phase
@@ -93,10 +105,10 @@ const FLOOR_HEIGHT_PX = 32;
 // rests on the stack/floor shouldn't be declared a miss just for not being
 // dead-center.
 const ALIGNMENT_TOLERANCE_RATIO = 0.6;
-// Blocks needed to win — also how many block heights the crane-image sizing
-// has to fit into the field's available vertical space (see
-// WINNING_BLOCK_COUNT usage below).
-const WINNING_BLOCK_COUNT = 5;
+// Default blocks needed to win when `data-crane-win-count` isn't set — also
+// how many block heights the crane-image sizing has to fit into the field's
+// available vertical space (see `winningBlockCount` usage below).
+const DEFAULT_WINNING_BLOCK_COUNT = 5;
 
 // Parses `data-crane-images` (comma-separated, one slot per block position)
 // or falls back to a single `data-crane-image` repeated for every block.
@@ -127,30 +139,29 @@ function applyBlockImage(el, images, index) {
   el.classList.add('has-image');
 }
 
-// Resolves to the source image's width/height ratio, or null if it can't be
+// Resolves to the source image's natural pixel size, or null if it can't be
 // loaded (missing file, network error, etc.) — callers fall back to the
-// plain block's own square-ish proportions in that case.
-function loadAspectRatio(url) {
+// plain block's own default size in that case.
+function loadImageSize(url) {
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve(img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : null);
+    img.onload = () => resolve(img.naturalWidth && img.naturalHeight ? { width: img.naturalWidth, height: img.naturalHeight } : null);
     img.onerror = () => resolve(null);
     img.src = url;
   });
 }
 
-// Turns an image's true width/height ratio into the block height to use for
-// a fixed `blockWidth` — not clamped to any particular shape, so the block
-// always matches its image exactly. Oversized stacks are instead handled
-// by uniformly shrinking `blockWidth` (see the WINNING_BLOCK_COUNT check
-// below), which scales every block's height down with it and so keeps
-// each one's true ratio intact. Falls back to `defaultHeight` (the plain
-// block's own shape) when there's no ratio.
-function heightFromAspectRatio(aspectRatio, blockWidth, defaultHeight) {
-  if (!aspectRatio) return defaultHeight;
-  // Floors at a handful of px rather than 0, so a pathologically wide
-  // image still leaves a visible (if thin) sliver instead of disappearing.
-  return Math.max(4, Math.round(blockWidth / aspectRatio));
+// Fisher-Yates shuffle — used to randomize block image order (see
+// `data-crane-random-order`) without mutating the input array, so repeated
+// calls (there are none today, but future callers shouldn't be surprised)
+// each get an independent shuffle.
+function shuffle(items) {
+  const result = items.slice();
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }
 
 export async function initCraneGame() {
@@ -163,6 +174,7 @@ export async function initCraneGame() {
     const button = game.querySelector('[data-crane-drop]');
     const status = game.querySelector('[data-crane-status]');
     const alert = game.querySelector('[data-crane-alert]');
+    const base = game.querySelector('[data-crane-base]');
     if (!field || !carriage || !held || !stack || !button) return;
 
     const storageKey = game.dataset.craneStorageKey || `crane-${location.pathname}`;
@@ -184,39 +196,63 @@ export async function initCraneGame() {
       return;
     }
 
-    const blockImages = parseBlockImages(game);
-    // Each block position gets its own height, taken from its own image's
-    // aspect ratio (all blocks keep the same width) — so a tall image
-    // produces a tall block and a wide image a short one, instead of every
-    // block being forced into one shared size.
-    const aspectRatios = blockImages.length ? await Promise.all(blockImages.map(loadAspectRatio)) : [];
+    let blockImages = parseBlockImages(game);
+    if (game.dataset.craneRandomOrder === 'true') blockImages = shuffle(blockImages);
+    // Each block position gets its own width and height, taken straight
+    // from its own image's natural pixel size (scaled by one shared
+    // factor, `scale` below) — so a wide image yields a wide, short block
+    // and a narrow one a narrow, tall block, instead of every block being
+    // forced into one shared width.
+    const sizes = blockImages.length ? await Promise.all(blockImages.map(loadImageSize)) : [];
 
     const fieldWidth = field.clientWidth || 360;
     const fieldHeight = field.clientHeight || 640; // .crane-field is `height: 80vh`; this is only a fallback for layouts without one (e.g. tests).
-    let blockWidth = held.offsetWidth || 80;
-    const defaultBlockHeight = held.offsetHeight || 40;
-    // Height for block position `index` (0-based), cycling through
-    // `aspectRatios` if there are fewer images than blocks to place.
-    function blockHeightForIndex(index) {
-      if (!aspectRatios.length) return defaultBlockHeight;
-      return heightFromAspectRatio(aspectRatios[index % aspectRatios.length], blockWidth, defaultBlockHeight);
+    const winningBlockCount = Math.max(1, parseInt(game.dataset.craneWinCount, 10) || DEFAULT_WINNING_BLOCK_COUNT);
+    const defaultWidth = held.offsetWidth || 80;
+    const defaultHeight = held.offsetHeight || 40;
+    // Scales every image's natural size to roughly the plain block's own
+    // size on average, so a page that mixes `data-crane-images` with the
+    // existing field/carriage sizing still looks proportioned — then, like
+    // the old fixed-width version, this is uniformly reduced further below
+    // if the full stack wouldn't fit the field.
+    let scale = 1;
+    if (sizes.length) {
+      const widths = sizes.map((size) => (size ? size.width : defaultWidth));
+      const avgWidth = widths.reduce((sum, width) => sum + width, 0) / widths.length;
+      if (avgWidth) scale = defaultWidth / avgWidth;
     }
-    if (aspectRatios.length) {
-      // A full stack of tall images (e.g. a near-square or portrait photo
-      // at the full block width) can add up to more height than the field
-      // has room for above the floor — the topmost blocks would then land
-      // with a negative `top` and be clipped by the field's
+    // Width and height for block position `index` (0-based), cycling
+    // through `sizes` if there are fewer images than blocks to place.
+    // Falls back to the plain block's own default size when there are no
+    // images, or that position's image failed to load.
+    function dimsForIndex(index) {
+      const size = sizes.length ? sizes[index % sizes.length] : null;
+      if (!size) return { width: defaultWidth, height: defaultHeight };
+      return {
+        // Floors at a handful of px rather than 0, so a pathologically
+        // sized image still leaves a visible sliver instead of
+        // disappearing.
+        width: Math.max(20, Math.floor(size.width * scale)),
+        height: Math.max(4, Math.floor(size.height * scale)),
+      };
+    }
+    if (sizes.length) {
+      // A full stack of tall images can add up to more height than the
+      // field has room for above the floor — the topmost blocks would
+      // then land with a negative `top` and be clipped by the field's
       // `overflow: hidden`, looking like they'd vanished. Shrinking the
-      // shared block width (and, with it, every block's height, which
-      // stays proportional to its own image) keeps the full 5-block stack
-      // within the field instead.
+      // shared scale (and, with it, every block's width and height, which
+      // stay proportional to each other) keeps the full stack within the
+      // field instead, without changing any block's shape relative to the
+      // others.
       const availableHeight = fieldHeight - FLOOR_HEIGHT_PX;
       let totalHeight = 0;
-      for (let i = 0; i < WINNING_BLOCK_COUNT; i += 1) totalHeight += blockHeightForIndex(i);
+      for (let i = 0; i < winningBlockCount; i += 1) totalHeight += dimsForIndex(i).height;
       if (totalHeight > availableHeight) {
-        blockWidth = Math.max(20, Math.floor(blockWidth * (availableHeight / totalHeight)));
+        scale *= availableHeight / totalHeight;
       }
     }
+    let blockWidth = dimsForIndex(0).width;
     // The carriage's own box (and the cable centered within it via
     // `::before`) is otherwise a fixed 80px in CSS — if the held block is
     // narrower or wider than that (its width can shrink above), it ends up
@@ -235,22 +271,89 @@ export async function initCraneGame() {
     // blocks can have different heights.
     let stackedHeight = 0;
 
+    // Moving-base setup: `base` sways on its own, slower rhythm than the
+    // crane when `movingBase` is enabled. `baseX` is its current center,
+    // kept live so both the alignment target (for the first block) and the
+    // falling block's miss check can read it at any moment. Every block
+    // already landed is remembered with its offset from `baseX` at the
+    // instant it landed, so it can be dragged along with the base each
+    // frame instead of staying wherever it was dropped.
+    const movingBase = Boolean(base) && game.dataset.craneMovingBase === 'true';
+    const baseWidth = base ? (base.offsetWidth || 180) : 0;
+    const baseAmplitude = Math.max(0, (fieldWidth - baseWidth) * 0.42);
+    let baseX = fieldWidth / 2;
+    const landedBlocks = [];
+    // Virtual animation clock for `sway` — see its own comment for why this
+    // (rather than the raw rAF timestamp) is what drives the sine/cosine.
+    let elapsed = 0;
+    let lastFrameTime = 0;
+    let skipNextDelta = false;
+    // True once `sway` has actually executed a frame — scheduling it via
+    // `requestAnimationFrame` only queues the callback, and in this test
+    // suite's mocked rAF (which never auto-fires), a drop can resolve and
+    // call `resumeSway` before `sway` has run even once. Treating that as a
+    // "resume" would wrongly skip the very first frame's delta instead of
+    // consuming it like every frame before it, in real usage, already
+    // would have.
+    let hasRunFrame = false;
+
     // Sizes and paints `el` for block position `index`, cycling through the
-    // images/ratios if there are fewer than blocks to place. Does nothing
+    // images/sizes if there are fewer than blocks to place. Does nothing
     // when there are no images, leaving the plain CSS block as-is.
     function setBlockForIndex(el, index) {
       if (!blockImages.length) return;
-      el.style.width = `${blockWidth}px`;
-      el.style.height = `${blockHeightForIndex(index)}px`;
+      const dims = dimsForIndex(index);
+      el.style.width = `${dims.width}px`;
+      el.style.height = `${dims.height}px`;
       applyBlockImage(el, blockImages, index);
     }
 
     setBlockForIndex(held, placed);
 
     function sway(time) {
-      x = (fieldWidth - blockWidth) / 2 + Math.sin(time / SWAY_PERIOD_MS) * Math.max(0, (fieldWidth - blockWidth) * 0.42);
+      // `time` is the raw rAF timestamp — real wall-clock time, which keeps
+      // advancing even while the sway loop is paused (every drop cancels it
+      // for FALL_DURATION_MS). Feeding that straight into the sine/cosine
+      // below would make whatever it drives — the carriage, and with a
+      // moving base, the base and the whole pile riding it — jump to
+      // wherever the real-time phase landed the instant the loop resumed,
+      // instead of continuing smoothly from where it was paused. `elapsed`
+      // only accumulates time between frames that actually ran: the very
+      // first frame consumes the full timestamp (nothing came before it to
+      // measure a delta against), and a later pause skips its one delta
+      // (see `resumeSway`'s `skipNextDelta`, below), so neither costs the
+      // clock anything it shouldn't.
+      if (!hasRunFrame) {
+        elapsed += time;
+      } else if (!skipNextDelta) {
+        elapsed += time - lastFrameTime;
+      }
+      hasRunFrame = true;
+      skipNextDelta = false;
+      lastFrameTime = time;
+      x = (fieldWidth - blockWidth) / 2 + Math.sin(elapsed / SWAY_PERIOD_MS) * Math.max(0, (fieldWidth - blockWidth) * 0.42);
       carriage.style.left = `${x}px`;
-      held.style.transform = `rotate(${Math.cos(time / SWAY_PERIOD_MS) * SWING_ANGLE_DEG}deg)`;
+      held.style.transform = `rotate(${Math.cos(elapsed / SWAY_PERIOD_MS) * SWING_ANGLE_DEG}deg)`;
+      if (movingBase) {
+        baseX = fieldWidth / 2 + Math.sin(elapsed / BASE_SWAY_PERIOD_MS) * baseAmplitude;
+        base.style.left = `${baseX - baseWidth / 2}px`;
+        // CSS centers the static base with `left: 50%; transform:
+        // translateX(-50%)` — overriding `left` alone would leave that
+        // translate shifting it an extra half-width off from `baseX`.
+        base.style.transform = 'none';
+        landedBlocks.forEach(({ el, offset, width }) => {
+          el.style.left = `${baseX + offset - width / 2}px`;
+        });
+      }
+      animationId = requestAnimationFrame(sway);
+    }
+
+    // Resumes the sway loop after a pause (a drop in flight cancels it) —
+    // `skipNextDelta` makes the next `sway` call add a zero delta instead of
+    // measuring the (pause-length) gap against `lastFrameTime`, which is
+    // what keeps the resume from jumping.
+    function resumeSway() {
+      skipNextDelta = true;
       animationId = requestAnimationFrame(sway);
     }
 
@@ -273,7 +376,7 @@ export async function initCraneGame() {
         x = (fieldWidth - blockWidth) / 2;
         carriage.style.left = `${x}px`;
         if (status) status.textContent = `Nouvel essai (${attempt} / ${maxAttempts}) : aligne le bloc ${placed + 1} !`;
-        animationId = requestAnimationFrame(sway);
+        resumeSway();
         return;
       }
       button.disabled = true;
@@ -289,9 +392,9 @@ export async function initCraneGame() {
       block.style.left = `${x}px`;
       block.style.top = '88px';
       field.appendChild(block);
-      const thisBlockHeight = blockHeightForIndex(placed);
+      const thisBlockHeight = dimsForIndex(placed).height;
       const targetTop = fieldHeight - FLOOR_HEIGHT_PX - stackedHeight - thisBlockHeight;
-      const targetX = placed ? parseFloat(stack.lastElementChild.style.left) : (fieldWidth - blockWidth) / 2;
+      const targetX = placed ? parseFloat(stack.lastElementChild.style.left) : baseX - blockWidth / 2;
       const missed = Math.abs(x - targetX) > blockWidth * ALIGNMENT_TOLERANCE_RATIO;
       if (missed) {
         block.classList.add('is-falling');
@@ -352,13 +455,15 @@ export async function initCraneGame() {
         // crane's swing left it with, and only straightens out now that
         // it's settled, not while it's still in the air.
         block.style.transform = 'none';
+        if (movingBase) {
+          landedBlocks.push({ el: block, offset: (x + blockWidth / 2) - baseX, width: blockWidth });
+        }
         stackedHeight += thisBlockHeight;
         placed += 1;
-        if (placed === WINNING_BLOCK_COUNT) {
+        if (placed === winningBlockCount) {
           game.classList.add('is-won');
-          if (status) status.textContent = 'Bravo ! Tes 5 blocs tiennent debout ! 🎉';
           if (alert) {
-            alert.textContent = 'Gagné ! Tu as empilé les 5 blocs.';
+            alert.textContent = `Gagné ! Tu as empilé les ${winningBlockCount} jeux.`;
             alert.classList.add('is-won');
             alert.hidden = false;
           }
@@ -370,11 +475,17 @@ export async function initCraneGame() {
           game.dispatchEvent(new CustomEvent('crane-game:won', { bubbles: true }));
           return;
         }
-        if (status) status.textContent = `${placed} / 5 blocs empilés. Aligne le suivant !`;
+        if (status) status.textContent = `${placed} / ${winningBlockCount} jeux empilés. Aligne le suivant !`;
         setBlockForIndex(held, placed);
+        // The next block can be a different width than the one just
+        // placed — keep the carriage (and the crane's own swing range,
+        // read from `blockWidth` in `sway`) matched to whichever block is
+        // actually hanging from it now.
+        blockWidth = dimsForIndex(placed).width;
+        carriage.style.width = `${blockWidth}px`;
         held.hidden = false;
         button.disabled = false;
-        animationId = requestAnimationFrame(sway);
+        resumeSway();
       }, FALL_DURATION_MS);
     });
   }));
