@@ -57,16 +57,35 @@
 //                            narrow one a narrow, tall block — real game
 //                            boxes aren't all the same footprint), scaled
 //                            by one shared factor so relatively bigger
-//                            images still render bigger. If the full stack
-//                            would be taller than the field, that shared
-//                            scale is reduced to fit — without changing any
-//                            block's actual ratio relative to the others.
+//                            images still render bigger. The gated day
+//                            pages fit a known, fixed `winningBlockCount`
+//                            by shrinking that shared scale up front
+//                            instead, same as before. The standalone
+//                            preview (see below) has no such cap: there,
+//                            the whole scene (stack, base and every landed
+//                            block) instead sinks a little with every
+//                            block placed, from the very first one — see
+//                            `CONTINUOUS_SINK_PX` and the `cameraOffset`
+//                            mechanics below.
 //
 // On five successful drops, `SiteGameUI.revealWinForm('crane')` unhides
 // `#crane-form-wrapper` (rendered by win-form-wrapper.hbs); no loss is saved
 // on a win. After the last failed attempt, the game records the loss, fades
 // the page with SitePageFade and redirects via SiteGameUI.goToDefeat(). An
 // already-recorded loss immediately locks the button and redirects on load.
+//
+// The standalone preview copy under views/pages/games/ (see
+// SiteGameUI.isPreview()) never hits that win cap at all: it just keeps
+// going, block after block, for as long as the player keeps landing them.
+// The best run ever reached is kept as a "record" under
+// `<storage-key>-record` in the same shared SiteCookie and shown alongside
+// the current run's own count — the same convention js/catch-game.js and
+// js/flappy-game.js use for their own endless-mode previews. A preview run
+// still ends (and redirects via SiteGameUI.goToGameEnd('defeat')) on the
+// last failed attempt, same as the gated day pages. The crane's own swing
+// also speeds up a little with every block placed in the preview (see
+// `SWAY_SPEEDUP_PER_BLOCK`), making a long run gradually harder instead of
+// staying at one constant pace forever.
 import { SiteCookie } from './site-cookie.js';
 import { SiteDate } from './site-date.js';
 import { SiteGameUI } from './site-game-ui.js';
@@ -86,6 +105,18 @@ const SWAY_PERIOD_MS = 1400;
 // than racing it — the whole point of the moving-base variant is that the
 // player has to track two independent rhythms instead of one.
 const BASE_SWAY_PERIOD_MS = SWAY_PERIOD_MS * 3;
+// How much faster the crane's own side-to-side swing gets with every
+// block successfully placed, in the endless `/game/crane` preview only
+// (see `preview` below) — a small fraction taken off its current period
+// each time, so it creeps up gradually rather than jumping speed. Never
+// applies to the gated day pages, which keep the single constant
+// `SWAY_PERIOD_MS` throughout, same as before.
+const SWAY_SPEEDUP_PER_BLOCK = 0.14;
+// Fastest the crane's swing period is ever allowed to reach, no matter how
+// many blocks have been placed — without a floor, `SWAY_SPEEDUP_PER_BLOCK`
+// would keep compounding forever and eventually make the crane swing
+// faster than the drop button (and the player) could ever keep up with.
+const SWAY_PERIOD_MIN_MS = 500;
 // Peak tilt the held block swings to, in degrees, as it travels — like a
 // real block hanging off a cable rather than one rigidly glued to the
 // carriage. Derived from the sway's velocity (a cosine, 90° out of phase
@@ -109,6 +140,32 @@ const ALIGNMENT_TOLERANCE_RATIO = 0.6;
 // how many block heights the crane-image sizing has to fit into the field's
 // available vertical space (see `winningBlockCount` usage below).
 const DEFAULT_WINNING_BLOCK_COUNT = 5;
+// Minimum `top` (px, within the field) the next block is allowed to land
+// at — enough clearance below where it hangs off the carriage's cable
+// (see `HELD_TOP_PX`) for its own height plus `DROP_CLEARANCE_PX`, so it
+// never lands overlapping (or behind) the crane itself. This is only a
+// safety floor for unusually tall blocks — see `CONTINUOUS_SINK_PX` below
+// for how the scene normally scrolls.
+// Matches `.crane-held`'s `top` in scss/components/_crane-game.scss (and
+// the literal `'88px'` this file sets on a block the instant it's
+// released) — where a block hangs from the carriage's cable before it
+// starts falling.
+const HELD_TOP_PX = 88;
+const DROP_CLEARANCE_PX = 20;
+// Extra buffer (px) the newest block's own top edge must keep clear of the
+// field's very top (y = 0) on top of `DROP_CLEARANCE_PX` below the crane —
+// without it, a short block (little height to add to `minDropTop`) could
+// still land visibly crammed right up against the top edge of the field
+// itself, even though it's technically clear of the carriage.
+const FIELD_TOP_MARGIN_PX = 140;
+// How far (px) the whole scene (stack, base, every landed block) sinks
+// with every single block placed, starting with the very first one —
+// see `cameraOffset` below. A small, constant amount rather than however
+// much room the next block happens to need, so the pile recedes
+// gradually and continuously from the start of a run instead of staying
+// put for a while and then jumping all at once the moment the field
+// actually runs out of room.
+const CONTINUOUS_SINK_PX = 10;
 
 // Parses `data-crane-images` (comma-separated, one slot per block position)
 // or falls back to a single `data-crane-image` repeated for every block.
@@ -180,8 +237,16 @@ export async function initCraneGame() {
     const storageKey = game.dataset.craneStorageKey || `crane-${location.pathname}`;
     // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
     // this game skips the cookie-backed loss entirely and goes to
-    // /game-end instead of /defeat or revealing a wrapped claim form.
+    // /game-end instead of /defeat or revealing a wrapped claim form. It
+    // also never hits the win cap below (see `winningBlockCount` usage
+    // further down): it just keeps going, block after block, for as long
+    // as the player keeps landing them, and tracks the best run ever
+    // reached as a "record" under `<storage-key>-record` in the same
+    // shared SiteCookie — the same convention js/catch-game.js and
+    // js/flappy-game.js use for their own endless-mode previews.
     const preview = SiteGameUI.isPreview(game);
+    const recordKey = `${storageKey}-record`;
+    let record = SiteCookie.get(recordKey) || 0;
     if (!preview && SiteCookie.getGame(storageKey)) {
       button.disabled = true;
       game.classList.add('is-lost');
@@ -236,15 +301,15 @@ export async function initCraneGame() {
         height: Math.max(4, Math.floor(size.height * scale)),
       };
     }
-    if (sizes.length) {
-      // A full stack of tall images can add up to more height than the
-      // field has room for above the floor — the topmost blocks would
-      // then land with a negative `top` and be clipped by the field's
-      // `overflow: hidden`, looking like they'd vanished. Shrinking the
-      // shared scale (and, with it, every block's width and height, which
-      // stay proportional to each other) keeps the full stack within the
-      // field instead, without changing any block's shape relative to the
-      // others.
+    // The endless preview (see `preview` below) keeps every block at its
+    // own real size and instead scrolls the scene as the stack grows past
+    // the field (see `cameraOffset`/`CONTINUOUS_SINK_PX`). The gated day
+    // pages keep their original, simpler behaviour instead: since they
+    // only ever need to fit exactly `winningBlockCount` blocks, the shared
+    // scale is reduced up front so the full stack fits above the floor —
+    // without changing any block's shape relative to the others — rather
+    // than scrolling mid-game.
+    if (!preview && sizes.length) {
       const availableHeight = fieldHeight - FLOOR_HEIGHT_PX;
       let totalHeight = 0;
       for (let i = 0; i < winningBlockCount; i += 1) totalHeight += dimsForIndex(i).height;
@@ -283,11 +348,37 @@ export async function initCraneGame() {
     const baseAmplitude = Math.max(0, (fieldWidth - baseWidth) * 0.42);
     let baseX = fieldWidth / 2;
     const landedBlocks = [];
+    // How far (px) the whole scene has scrolled down so far — grows by
+    // `CONTINUOUS_SINK_PX` on every single block placed (see below),
+    // dragging every already-landed block and the base down with it, and
+    // is only ever bumped further to guarantee clearance for an unusually
+    // tall block (see `minDropTop`). Never shrinks.
+    let cameraOffset = 0;
+
+    // Shifts every landed block (and the base) down to the current
+    // `cameraOffset`. Called whenever that offset grows, so blocks placed
+    // before the scroll started still end up in the right spot relative to
+    // the new one, instead of staying at their original (now stale) `top`.
+    function applyCameraOffset() {
+      landedBlocks.forEach(({ el, logicalTop }) => {
+        el.style.top = `${logicalTop + cameraOffset}px`;
+      });
+      if (base) base.style.bottom = `${-cameraOffset}px`;
+    }
     // Virtual animation clock for `sway` — see its own comment for why this
     // (rather than the raw rAF timestamp) is what drives the sine/cosine.
     let elapsed = 0;
     let lastFrameTime = 0;
     let skipNextDelta = false;
+    // The crane's own current swing period (preview only — see
+    // `SWAY_SPEEDUP_PER_BLOCK`) and the phase accumulator driven by it.
+    // Kept separate from `elapsed` (which still drives the base's own
+    // sway at a fixed period) because integrating `delta / craneSwayPeriod`
+    // every frame — rather than dividing the raw elapsed time by whatever
+    // the period happens to be right now — is what lets the period change
+    // between frames without the crane's position jumping.
+    let craneSwayPeriod = SWAY_PERIOD_MS;
+    let cranePhase = 0;
     // True once `sway` has actually executed a frame — scheduling it via
     // `requestAnimationFrame` only queues the callback, and in this test
     // suite's mocked rAF (which never auto-fires), a drop can resolve and
@@ -317,23 +408,35 @@ export async function initCraneGame() {
       // below would make whatever it drives — the carriage, and with a
       // moving base, the base and the whole pile riding it — jump to
       // wherever the real-time phase landed the instant the loop resumed,
-      // instead of continuing smoothly from where it was paused. `elapsed`
-      // only accumulates time between frames that actually ran: the very
+      // instead of continuing smoothly from where it was paused. `delta` is
+      // the time actually elapsed since the last frame that ran: the very
       // first frame consumes the full timestamp (nothing came before it to
       // measure a delta against), and a later pause skips its one delta
       // (see `resumeSway`'s `skipNextDelta`, below), so neither costs the
       // clock anything it shouldn't.
+      let delta;
       if (!hasRunFrame) {
-        elapsed += time;
+        delta = time;
       } else if (!skipNextDelta) {
-        elapsed += time - lastFrameTime;
+        delta = time - lastFrameTime;
+      } else {
+        delta = 0;
       }
       hasRunFrame = true;
       skipNextDelta = false;
       lastFrameTime = time;
-      x = (fieldWidth - blockWidth) / 2 + Math.sin(elapsed / SWAY_PERIOD_MS) * Math.max(0, (fieldWidth - blockWidth) * 0.42);
+      elapsed += delta;
+      // The crane's own swing speeds up over a preview run (see
+      // `SWAY_SPEEDUP_PER_BLOCK`), so its position is driven by `cranePhase`
+      // — integrated frame by frame at whatever `craneSwayPeriod` currently
+      // is — rather than `elapsed / SWAY_PERIOD_MS` directly, which would
+      // jump the instant the period changed. Outside the preview, the
+      // period never changes, so this is equivalent to the old formula.
+      craneSwayPeriod = preview ? craneSwayPeriod : SWAY_PERIOD_MS;
+      cranePhase += delta / craneSwayPeriod;
+      x = (fieldWidth - blockWidth) / 2 + Math.sin(cranePhase) * Math.max(0, (fieldWidth - blockWidth) * 0.42);
       carriage.style.left = `${x}px`;
-      held.style.transform = `rotate(${Math.cos(elapsed / SWAY_PERIOD_MS) * SWING_ANGLE_DEG}deg)`;
+      held.style.transform = `rotate(${Math.cos(cranePhase) * SWING_ANGLE_DEG}deg)`;
       if (movingBase) {
         baseX = fieldWidth / 2 + Math.sin(elapsed / BASE_SWAY_PERIOD_MS) * baseAmplitude;
         base.style.left = `${baseX - baseWidth / 2}px`;
@@ -359,7 +462,11 @@ export async function initCraneGame() {
 
     carriage.style.left = `${x}px`;
     animationId = requestAnimationFrame(sway);
-    if (status) status.textContent = 'Tu as droit à 5 tentatives.';
+    if (status) {
+      status.textContent = preview
+        ? `Empile le plus de jeux possible — record : ${record}.`
+        : 'Tu as droit à 5 tentatives.';
+    }
 
     button.addEventListener('click', () => {
       if (waitingForRetry) {
@@ -390,10 +497,26 @@ export async function initCraneGame() {
       block.classList.remove('crane-held');
       block.classList.add('crane-block');
       block.style.left = `${x}px`;
-      block.style.top = '88px';
+      block.style.top = `${HELD_TOP_PX}px`;
       field.appendChild(block);
       const thisBlockHeight = dimsForIndex(placed).height;
-      const targetTop = fieldHeight - FLOOR_HEIGHT_PX - stackedHeight - thisBlockHeight;
+      const logicalTop = fieldHeight - FLOOR_HEIGHT_PX - stackedHeight - thisBlockHeight;
+      // Sinks the scene a little with every block, from the very first one
+      // (see `CONTINUOUS_SINK_PX`) — and further still if that's not
+      // enough to keep this block clear of the crane (see `minDropTop`).
+      // Never scrolls back up: once it grows, it persists for every block
+      // (and the base) already placed. The new offset is computed now but
+      // not *applied* until the block's own fall starts, below — so the
+      // already-landed stack and base scroll down in the very same
+      // animation frame the new block starts falling, instead of jumping
+      // to their new spot the instant the drop button was pressed.
+      // Only the endless preview scrolls at all — the gated day pages fit
+      // their fixed `winningBlockCount` blocks up front instead (see the
+      // shrink-to-fit `scale` above), so `cameraOffset` simply never grows
+      // for them and this is a no-op.
+      const minDropTop = HELD_TOP_PX + thisBlockHeight + DROP_CLEARANCE_PX + FIELD_TOP_MARGIN_PX;
+      const nextCameraOffset = preview ? Math.max(cameraOffset + CONTINUOUS_SINK_PX, minDropTop - logicalTop) : cameraOffset;
+      const targetTop = logicalTop + nextCameraOffset;
       const targetX = placed ? parseFloat(stack.lastElementChild.style.left) : baseX - blockWidth / 2;
       const missed = Math.abs(x - targetX) > blockWidth * ALIGNMENT_TOLERANCE_RATIO;
       if (missed) {
@@ -407,7 +530,17 @@ export async function initCraneGame() {
       // to its end position instead of visibly falling.
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
+          if (nextCameraOffset > cameraOffset) {
+            cameraOffset = nextCameraOffset;
+            // Shifts the already-landed stack and base in this same frame
+            // — their own `top`/`bottom` CSS transition (see
+            // scss/components/_crane-game.scss) then animates that shift
+            // over FALL_DURATION_MS, in lockstep with the new block's own
+            // fall below, rather than jumping instantly.
+            applyCameraOffset();
+          }
           block.style.top = `${missed ? fieldHeight + thisBlockHeight : targetTop}px`;
+
         });
       });
       window.setTimeout(() => {
@@ -456,10 +589,38 @@ export async function initCraneGame() {
         // it's settled, not while it's still in the air.
         block.style.transform = 'none';
         if (movingBase) {
-          landedBlocks.push({ el: block, offset: (x + blockWidth / 2) - baseX, width: blockWidth });
+          landedBlocks.push({ el: block, offset: (x + blockWidth / 2) - baseX, width: blockWidth, logicalTop });
+        } else {
+          landedBlocks.push({ el: block, offset: 0, width: blockWidth, logicalTop });
         }
         stackedHeight += thisBlockHeight;
         placed += 1;
+        if (preview) {
+          // Endless mode: no win cap, just keep stacking — only the best
+          // run ever reached (the "record") is remembered, across reloads,
+          // via the shared SiteCookie.
+          if (placed > record) {
+            record = placed;
+            SiteCookie.set(recordKey, record);
+          }
+          // Each landed block nudges the crane's own swing a little
+          // faster (see `SWAY_SPEEDUP_PER_BLOCK`), capped at
+          // `SWAY_PERIOD_MIN_MS` so it never outpaces the player entirely.
+          // Emitting the new period as an event (same convention as
+          // `crane-game:won`/`crane-game:lost` below) is what lets tests
+          // observe the speedup without reaching into closure-private
+          // state.
+          craneSwayPeriod = Math.max(SWAY_PERIOD_MIN_MS, craneSwayPeriod * (1 - SWAY_SPEEDUP_PER_BLOCK));
+          game.dispatchEvent(new CustomEvent('crane-game:speed', { detail: { period: craneSwayPeriod }, bubbles: true }));
+          if (status) status.textContent = `${placed} jeux empilés — record : ${record}. Aligne le suivant !`;
+          setBlockForIndex(held, placed);
+          blockWidth = dimsForIndex(placed).width;
+          carriage.style.width = `${blockWidth}px`;
+          held.hidden = false;
+          button.disabled = false;
+          resumeSway();
+          return;
+        }
         if (placed === winningBlockCount) {
           game.classList.add('is-won');
           if (alert) {
@@ -467,11 +628,7 @@ export async function initCraneGame() {
             alert.classList.add('is-won');
             alert.hidden = false;
           }
-          if (preview) {
-            SiteGameUI.goToGameEnd('victory');
-          } else {
-            SiteGameUI.revealWinForm('crane');
-          }
+          SiteGameUI.revealWinForm('crane');
           game.dispatchEvent(new CustomEvent('crane-game:won', { bubbles: true }));
           return;
         }

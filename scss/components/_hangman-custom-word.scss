@@ -1,0 +1,56 @@
+// "Propose your own word" modal for the hangman preview copy (see
+// `[data-hangman-custom-word]` in views/pages/games/hangman.hbs and
+// initCustomWordModal() in js/hangman-game.js). Same fixed, centered
+// overlay convention as scss/components/_day-intro-modal.scss, scoped down
+// to this one feature.
+@use '../abstracts/variables' as *;
+@use '../mixins/breakpoints' as *;
+
+.hangman-custom-word {
+  margin: $spacing 0;
+  text-align: center;
+}
+
+.hangman-custom-word__modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $spacing-small;
+  background: rgba(0, 0, 0, 0.75);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.hangman-custom-word__content {
+  width: 100%;
+  max-width: 420px;
+  padding: $spacing;
+  background: $color-white;
+  color: $color-text;
+  border-radius: $radius-lg;
+  text-align: center;
+
+  h3 {
+    margin: 0 0 $spacing-small;
+  }
+}
+
+.hangman-custom-word__actions {
+  display: flex;
+  gap: $spacing-small;
+  justify-content: center;
+  flex-basis: 100%;
+
+  .btn {
+    margin: 0;
+  }
+
+  [data-hangman-custom-word-cancel] {
+    background: $color-gray-text;
+  }
+}

@@ -6,6 +6,7 @@
       {{#each games}}
         <li>
           <a href="/game/{{this.slug}}">
+            <img src="/images/games/{{this.slug}}.png" alt="Aperçu du jeu {{this.label}}" loading="lazy" class="days-list__screenshot" />
             <span>{{this.label}}</span>
           </a>
         </li>

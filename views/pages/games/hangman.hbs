@@ -18,7 +18,31 @@
             <p class="hangman-word" data-hangman-word-display></p>
             <div class="hangman-keyboard" data-hangman-keyboard></div>
             <p data-hangman-status></p>
-            <p class="green">INDICE : Boisson</p>
+            <p class="green" data-hangman-clue>INDICE : Boisson</p>
+        </div>
+    </div>
+
+    <div class="hangman-custom-word" data-hangman-custom-word>
+        <button type="button" class="btn" data-hangman-custom-word-trigger>Proposer un mot</button>
+
+        <div class="hangman-custom-word__modal" data-hangman-custom-word-modal hidden role="dialog" aria-modal="true" aria-labelledby="hangman-custom-word-title">
+            <div class="hangman-custom-word__content">
+                <h3 id="hangman-custom-word-title">Propose un mot à deviner</h3>
+                <form data-hangman-custom-word-form>
+                    <label>
+                        Mot à deviner
+                        <input type="text" data-hangman-custom-word-input autocomplete="off" required>
+                    </label>
+                    <label>
+                        Indice
+                        <input type="text" data-hangman-custom-word-clue-input autocomplete="off" required>
+                    </label>
+                    <div class="hangman-custom-word__actions">
+                        <button type="button" class="btn" data-hangman-custom-word-cancel>Annuler</button>
+                        <button type="submit" class="btn color-amber" data-hangman-custom-word-submit disabled>Jouer</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </section>

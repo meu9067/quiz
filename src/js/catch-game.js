@@ -33,7 +33,11 @@
 //                         into a fixed box.
 //
 // Optional attributes on the container:
-//   data-catch-goal          candies to catch to win (default 15)
+//   data-catch-goal          candies to catch to win (default 15) — this
+//                            still gates the "claim your win" form, but is
+//                            no longer shown to the player as a visible cap;
+//                            the status line instead shows the current run's
+//                            score and the all-time record (see below)
 //   data-catch-max-misses    pieces of charcoal allowed before losing
 //                            (default 3)
 //   data-catch-storage-key   key used to remember a loss so a page refresh
@@ -46,9 +50,15 @@
 //                            alongside every other field in the site's one
 //                            cookie.
 //
-// On a win (goal candies caught), this shows `#catch-form-wrapper` (if
-// present on the page) — the same way the other day-games gate their
-// "claim your win" form.
+// The best candy count ever reached on this storage key is kept as a
+// "record" under `<storage-key>-record` in the same shared SiteCookie, and
+// shown alongside the current run's own score instead of a fixed goal.
+//
+// On a win (goal candies caught, internally, without a visible limit), this
+// shows `#catch-form-wrapper` (if present on the page) — the same way the
+// other day-games gate their "claim your win" form. The standalone preview
+// copy under views/pages/games/ (see SiteGameUI.isPreview()) never checks
+// this goal at all — it just keeps running for score/record until a loss.
 //
 // On the configured number of bad catches, the shared SiteCookie records
 // `{ date, failed: true }` under this game's storage key. If that's already
@@ -125,6 +135,7 @@ export function initCatchGame() {
     const goal = parseInt(game.dataset.catchGoal, 10) || 15;
     const maxMisses = parseInt(game.dataset.catchMaxMisses, 10) || 3;
     const storageKey = game.dataset.catchStorageKey || `catch-${location.pathname}`;
+    const recordKey = `${storageKey}-record`;
     // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
     // this game skips the cookie-backed loss entirely and goes to
     // /game-end instead of /defeat or revealing a wrapped claim form.
@@ -135,6 +146,7 @@ export function initCatchGame() {
     const charcoalPool = itemPool.filter((item) => !item.valid);
 
     let score = 0;
+    let record = SiteCookie.get(recordKey) || 0;
     let misses = 0;
     let over = false;
     let started = false;
@@ -175,7 +187,7 @@ export function initCatchGame() {
       return;
     }
 
-    setStatus(`Attrape ${goal} bonbons avec le boîte — ${maxMisses} erreurs de charbon autorisées seulement !`);
+    setStatus(`Attrape un maximum de bonbons avec la boîte — ${maxMisses} erreurs de charbon autorisées seulement ! Record : ${record} bonbon${record > 1 ? 's' : ''}.`);
 
     if (startButton) {
       startButton.addEventListener('click', () => {
@@ -195,6 +207,11 @@ export function initCatchGame() {
     field.addEventListener('pointermove', onPointerMove);
     field.addEventListener('pointerdown', onPointerMove);
     document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', () => {
+      keysPressed.left = false;
+      keysPressed.right = false;
+    });
 
     function onPointerMove(event) {
       if (over || !started) return;
@@ -202,16 +219,32 @@ export function initCatchGame() {
       moveBagTo(event.clientX - fieldRect.left - bagWidth / 2);
     }
 
-    const KEY_STEP = 30; // px per key press
+    const BAG_KEY_SPEED = 650; // px/s — how fast held arrow keys slide the bag
+    const keysPressed = { left: false, right: false };
+
     function onKeyDown(event) {
       if (over || !started) return;
       if (event.code === 'ArrowLeft') {
         event.preventDefault();
-        moveBagTo(bagX - KEY_STEP);
+        keysPressed.left = true;
       } else if (event.code === 'ArrowRight') {
         event.preventDefault();
-        moveBagTo(bagX + KEY_STEP);
+        keysPressed.right = true;
       }
+    }
+
+    function onKeyUp(event) {
+      if (event.code === 'ArrowLeft') keysPressed.left = false;
+      else if (event.code === 'ArrowRight') keysPressed.right = false;
+    }
+
+    // Moves the bag continuously for as long as an arrow key stays held,
+    // instead of jumping a fixed step per keydown — smoother, and not at
+    // the mercy of the browser's own key-repeat timing/rate.
+    function applyKeyMovement(dt) {
+      if (!keysPressed.left && !keysPressed.right) return;
+      const direction = (keysPressed.right ? 1 : 0) - (keysPressed.left ? 1 : 0);
+      if (direction !== 0) moveBagTo(bagX + direction * BAG_KEY_SPEED * dt);
     }
 
     function moveBagTo(left) {
@@ -254,6 +287,8 @@ export function initCatchGame() {
       const dt = Math.min((time - lastTime) / 1000, 0.05);
       lastTime = time;
       elapsed += dt * 1000;
+
+      applyKeyMovement(dt);
 
       nextSpawnIn -= dt * 1000;
       if (nextSpawnIn <= 0) {
@@ -344,12 +379,19 @@ export function initCatchGame() {
 
     function onCatchCandy() {
       score += 1;
-      setStatus(`Miam ! ${score} / ${goal} bonbons attrapés.`);
+      if (score > record) {
+        record = score;
+        SiteCookie.set(recordKey, record);
+      }
+      setStatus(`Miam ! ${score} bonbon${score > 1 ? 's' : ''} attrapés — record : ${record}.`);
 
       bag.classList.add('is-correct-flash');
       setTimeout(() => bag.classList.remove('is-correct-flash'), 300);
 
-      if (score >= goal) {
+      // The preview copy (/game/<name>, see SiteGameUI.isPreview()) just
+      // keeps playing for score/record — only the real day pages gate a
+      // win behind the goal.
+      if (!preview && score >= goal) {
         onWin();
       }
     }
@@ -375,12 +417,7 @@ export function initCatchGame() {
       cancelAnimationFrame(rafId);
       setStatus('Bravo, la boîte est pleine !');
       lockGame();
-
-      if (preview) {
-        SiteGameUI.goToGameEnd('victory');
-      } else {
-        SiteGameUI.revealWinForm('catch');
-      }
+      SiteGameUI.revealWinForm('catch');
 
       game.dispatchEvent(new CustomEvent('catch-game:won', { bubbles: true }));
     }
@@ -388,7 +425,7 @@ export function initCatchGame() {
     function onLose() {
       over = true;
       cancelAnimationFrame(rafId);
-      setStatus('Plus de chances — tu as perdu cette fois-ci.');
+      setStatus(`Plus de chances — tu as perdu cette fois-ci, avec ${score} bonbon${score > 1 ? 's' : ''} attrapés (record : ${record}).`);
       lockGame();
       game.dispatchEvent(new CustomEvent('catch-game:lost', { bubbles: true }));
 

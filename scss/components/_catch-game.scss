@@ -68,15 +68,11 @@
     animation: shakeX 0.4s ease;
   }
 
-  // A brief white glow around the bag itself the instant a candy is
-  // caught — scoped to the bag (via a pseudo-element sized a little bigger
-  // than it, not the whole field) so the feedback stays right where the
-  // catch happened instead of flashing the entire screen.
-
-
-
+  // A brief, subtle glow around the bag itself the instant a candy is
+  // caught, instead of a big "tada" bounce — just enough feedback to feel
+  // right where the catch happened, without flashing the entire screen.
   &.is-correct-flash {
-    animation: tada 0.55s ease;
+    animation: catch-glow 0.35s ease;
   }
   img {
     display: block;
@@ -103,10 +99,17 @@
     margin: $spacing-small 0 0;
   }
 }
-@keyframes tada {
-  0% {transform: scale(1);}
-  10%, 20% {transform: scale(0.8) rotate(-6deg);}
-  30%, 50%, 70%, 90% {transform: scale(1.25) rotate(6deg);}
-  40%, 60%, 80% {transform: scale(1.25) rotate(-6deg);}
-  100% {transform: scale(1) rotate(0);}
+@keyframes catch-glow {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 8px rgba(255, 221, 120, 0.85));
+    transform: scale(1.04);
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    transform: scale(1);
+  }
 }

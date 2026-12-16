@@ -11,6 +11,9 @@
 //   data-hangman-status         status text (chances left / win / lose)
 // Optional:
 //   data-hangman-image           <img> swapped for a new stage per mistake
+//   data-hangman-clue            the clue text shown alongside the game —
+//                                only needed if the page also uses the
+//                                custom-word modal below, which rewrites it
 //
 // Optional attributes on the container:
 //   data-hangman-max-mistakes   number of wrong guesses allowed (default 4)
@@ -23,6 +26,25 @@
 //                               SiteCookie (see js/site-cookie.js), so this
 //                               game's result lives alongside every other
 //                               field in the site's one cookie.
+//
+// Optional "propose your own word" modal, e.g. views/pages/games/hangman.hbs
+// — a self-contained block opted into via `[data-hangman-custom-word]`:
+//   data-hangman-custom-word            wraps the trigger + modal
+//   data-hangman-custom-word-trigger    button that opens the modal
+//   data-hangman-custom-word-modal      the modal itself (toggled via
+//                                       `hidden`, not removed/re-created)
+//   data-hangman-custom-word-form       the modal's form
+//   data-hangman-custom-word-input      the word to guess
+//   data-hangman-custom-word-clue-input the clue shown alongside the game
+//   data-hangman-custom-word-submit     "Jouer" — disabled until both
+//                                       inputs are non-empty
+//   data-hangman-custom-word-cancel     closes the modal without starting
+//                                       anything
+// Submitting it closes the modal, swaps in the typed word/clue (letters and
+// spaces only, accents stripped so every letter stays guessable from the
+// plain A-Z keyboard — see sanitizeCustomWord() below) and restarts the game
+// from scratch with those — repeatably, so a finished game can be followed
+// by another custom word without leaving the page.
 //
 // On a win, this shows `#hangman-form-wrapper` (if present on the page) —
 // the same way js/memory-game.js gates its "claim your win" form behind
@@ -59,13 +81,13 @@ export function initHangmanGame() {
   const WORD_GAP = ' \u00A0\u00A0';
 
   games.forEach((game) => {
-    const word = (game.dataset.hangmanWord || '').trim().toUpperCase();
     const wordDisplay = game.querySelector('[data-hangman-word-display]');
     const keyboard = game.querySelector('[data-hangman-keyboard]');
     const status = game.querySelector('[data-hangman-status]');
     const image = game.querySelector('[data-hangman-image]');
     const jewel = game.querySelector('[data-hangman-jewel]');
-    if (!word || !wordDisplay || !keyboard) return;
+    const clueEl = game.querySelector('[data-hangman-clue]');
+    if (!wordDisplay || !keyboard) return;
 
     const maxMistakes = parseInt(game.dataset.hangmanMaxMistakes, 10) || 4;
     const storageKey = game.dataset.hangmanStorageKey || `hangman-${location.pathname}`;
@@ -74,27 +96,54 @@ export function initHangmanGame() {
     // /game-end instead of /defeat or revealing a wrapped claim form.
     const preview = SiteGameUI.isPreview(game);
 
-    const guessed = new Set();
+    let word = '';
+    let guessed = new Set();
     let mistakes = 0;
     let over = false;
+    // Guards the delayed onLose() in playLossSequence() — a new word
+    // started mid-glimmer (see the custom-word modal above) bumps this, so
+    // the stale timeout's onLose() call no-ops instead of ending the brand
+    // new run it fires into.
+    let runId = 0;
+    let lossTimeoutId = null;
 
-    buildKeyboard();
+    // (Re)starts the game from scratch with `nextWord` (falling back to the
+    // container's own `data-hangman-word` the first time) — the only thing
+    // that's ever reset is this per-run state; `maxMistakes`/`storageKey`/
+    // `preview` above stay fixed for the life of the page.
+    function setup(nextWord) {
+      word = (nextWord || game.dataset.hangmanWord || '').trim().toUpperCase();
+      if (!word) return;
 
-    const savedLoss = !preview && SiteCookie.getGame(storageKey);
-    if (savedLoss) {
-      over = true;
-      revealWord();
-      setImage(maxMistakes);
-      setStatus(`Tu as déjà perdu cette partie — le mot était « ${word} ». Reviens un autre jour pour réessayer.`);
-      disableKeyboard();
-      SitePageFade.fadeOut();
-      SiteGameUI.goToDefeat();
-      return;
+      runId += 1;
+      if (lossTimeoutId !== null) {
+        window.clearTimeout(lossTimeoutId);
+        lossTimeoutId = null;
+      }
+
+      guessed = new Set();
+      mistakes = 0;
+      over = false;
+      if (jewel) jewel.classList.remove('is-last-chance');
+
+      buildKeyboard();
+
+      const savedLoss = !preview && SiteCookie.getGame(storageKey);
+      if (savedLoss) {
+        over = true;
+        revealWord();
+        setImage(maxMistakes);
+        setStatus(`Tu as déjà perdu cette partie — le mot était « ${word} ». Reviens un autre jour pour réessayer.`);
+        disableKeyboard();
+        SitePageFade.fadeOut();
+        SiteGameUI.goToDefeat();
+        return;
+      }
+
+      renderWord();
+      setStatus(`${maxMistakes} chances restantes.`);
+      setImage(0);
     }
-
-    renderWord();
-    setStatus(`${maxMistakes} chances restantes.`);
-    setImage(0);
 
     function buildKeyboard() {
       keyboard.innerHTML = '';
@@ -199,7 +248,10 @@ export function initHangmanGame() {
         jewel.classList.add('is-last-chance');
       }
 
-      window.setTimeout(() => {
+      const thisRun = runId;
+      lossTimeoutId = window.setTimeout(() => {
+        lossTimeoutId = null;
+        if (thisRun !== runId) return; // a new word started mid-glimmer — see `runId` above
         if (jewel) {
           jewel.classList.remove('is-last-chance');
         }
@@ -222,6 +274,81 @@ export function initHangmanGame() {
     function setStatus(message) {
       if (status) status.textContent = message;
     }
+
+    initCustomWordModal(game, clueEl, setup);
+
+    setup();
+  });
+}
+
+// Wires up the optional "propose your own word" modal (see the doc comment
+// above) — entirely opt-in via `[data-hangman-custom-word]`, so pages
+// without it (every real day page) are completely unaffected. Submitting
+// the form updates the clue text, then calls `setup(word)` to restart the
+// game the modal belongs to with that word.
+function initCustomWordModal(game, clueEl, setup) {
+  const root = game.querySelector('[data-hangman-custom-word]');
+  if (!root) return;
+
+  const trigger = root.querySelector('[data-hangman-custom-word-trigger]');
+  const modal = root.querySelector('[data-hangman-custom-word-modal]');
+  const form = root.querySelector('[data-hangman-custom-word-form]');
+  const wordInput = root.querySelector('[data-hangman-custom-word-input]');
+  const clueInput = root.querySelector('[data-hangman-custom-word-clue-input]');
+  const submitButton = root.querySelector('[data-hangman-custom-word-submit]');
+  const cancelButton = root.querySelector('[data-hangman-custom-word-cancel]');
+  if (!trigger || !modal || !form || !wordInput || !clueInput) return;
+
+  function sanitize(raw) {
+    // Accents removed (the on-screen keyboard only has plain A-Z, so an
+    // accented letter could never actually be guessed) and anything that
+    // isn't a letter or a space dropped entirely, collapsed/trimmed so
+    // stray spaces can't sneak in as "letters" the player never has to
+    // guess.
+    return raw
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[^A-Z ]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // "Jouer" only ever enables once both fields actually have something in
+  // them — checked on every keystroke in either field, not just on submit,
+  // so the button's own enabled state is the only validation feedback
+  // needed.
+  function updateSubmitState() {
+    if (!submitButton) return;
+    submitButton.disabled = !wordInput.value.trim() || !clueInput.value.trim();
+  }
+
+  function openModal() {
+    modal.hidden = false;
+    wordInput.focus();
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+  }
+
+  trigger.addEventListener('click', openModal);
+  if (cancelButton) cancelButton.addEventListener('click', closeModal);
+  wordInput.addEventListener('input', updateSubmitState);
+  clueInput.addEventListener('input', updateSubmitState);
+  updateSubmitState();
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const word = sanitize(wordInput.value);
+    const clue = clueInput.value.trim();
+    if (!word || !clue) return;
+
+    if (clueEl) clueEl.textContent = `INDICE : ${clue}`;
+    closeModal();
+    form.reset();
+    updateSubmitState();
+    setup(word);
   });
 }
 

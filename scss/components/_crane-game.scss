@@ -31,6 +31,11 @@
   transform: translateX(-50%);
   background: $color-slate;
   border-radius: 4px 4px 0 0;
+  // Matches FALL_DURATION_MS in src/js/crane-game.js — the base scrolls
+  // down with the stack (see `cameraOffset`/`applyCameraOffset` there)
+  // over the same duration as the block currently falling, instead of
+  // jumping straight to its new spot.
+  transition: bottom 0.9s ease;
 }
 
 .crane-stack {
@@ -91,7 +96,13 @@
   transition: top 0.9s cubic-bezier(0.55, 0, 1, 0.45), transform 0.2s ease-out;
 
   &.is-stacked {
-    transition: transform 0.2s ease-out;
+    // Keeps animating `top` once landed — not just `transform` — so a
+    // later block scrolling the scene (see `cameraOffset` in
+    // js/crane-game.js) moves this block smoothly too, instead of it
+    // jumping straight to its new position. Same duration as the fall
+    // itself (FALL_DURATION_MS) so every already-landed block, the base,
+    // and the block currently falling all move together.
+    transition: top 0.9s ease, transform 0.2s ease-out;
   }
 
   &.is-falling {

@@ -47,7 +47,12 @@
 //                              least one left shows a "Réessayer" button
 //                              instead of immediately failing the game.
 //   data-flappy-goal-distance  world distance (px) to the goal/finish line
-//                              (default 4000)
+//                              (default 4000) — ignored by the standalone
+//                              preview copy under views/pages/games/ (see
+//                              SiteGameUI.isPreview()), which never ends at
+//                              a goal: it just keeps flying for distance,
+//                              tracking the current run's furthest point and
+//                              an all-time record (see below) instead.
 //   data-flappy-storage-key    key used to remember a loss so a page
 //                              refresh can't be used to retry (defaults to
 //                              `flappy-<path>`, derived from the URL,
@@ -57,6 +62,10 @@
 //                              js/site-cookie.js), so this game's result
 //                              lives alongside every other field in the
 //                              site's one cookie.
+//
+// The preview copy's best distance ever reached is kept as a "record" under
+// `<storage-key>-record` in the same shared SiteCookie, and shown alongside
+// the current run's own furthest point.
 //
 // On a win (the goal is reached), this shows `#flappy-form-wrapper` (if
 // present on the page) — the same way js/memory-game.js, js/hangman-game.js
@@ -158,15 +167,33 @@ export function initFlappyGame() {
     const maxAttempts = parseInt(game.dataset.flappyMaxAttempts, 10) || 3;
     const goalDistance = parseInt(game.dataset.flappyGoalDistance, 10) || 4000;
     const storageKey = game.dataset.flappyStorageKey || `flappy-${location.pathname}`;
+    const recordKey = `${storageKey}-record`;
     // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
     // this game skips the cookie-backed loss entirely and goes to
-    // /game-end instead of /defeat or revealing a wrapped claim form.
+    // /game-end instead of /defeat or revealing a wrapped claim form. It
+    // also never ends at the goal distance — see onWin()/loop() below.
     const preview = SiteGameUI.isPreview(game);
+
+    // DISTANCE_UNIT turns the raw world-distance (px) into a friendlier,
+    // smaller number for display — purely cosmetic, doesn't affect any
+    // gameplay logic, which still works in px throughout.
+    const DISTANCE_UNIT = 10;
+    function formatDistance(px) {
+      return Math.round(px / DISTANCE_UNIT);
+    }
 
     let losses = 0;
     let attempt = 1;
     let over = false;
     let started = false;
+    // The furthest distance reached so far in this playthrough — unlike
+    // `distance` itself (reset to 0 every time a life is lost, see
+    // startRun()), this only ever grows, so it reads like the run's own
+    // current "score". Only used by the preview copy (see `preview` above).
+    let runDistance = 0;
+    let record = SiteCookie.get(recordKey) || 0;
+
+    if (preview && goal) goal.hidden = true;
 
     if (!preview && SiteCookie.getGame(storageKey)) {
       over = true;
@@ -196,7 +223,9 @@ export function initFlappyGame() {
     let lastTime = null;
 
     setStatus(
-      `${maxLosses} vies, ${maxAttempts} essais.`
+      preview
+        ? `${maxLosses} vies, ${maxAttempts} essais. Record : ${formatDistance(record)} m.`
+        : `${maxLosses} vies, ${maxAttempts} essais.`
     );
 
     if (startButton) {
@@ -206,7 +235,11 @@ export function initFlappyGame() {
         startButton.disabled = true;
         startButton.hidden = true;
         field.classList.add('is-playing');
-        setStatus(`Survole les montagnes et atteins le drapeau. ${maxLosses} vies.`);
+        setStatus(
+          preview
+            ? `Vole le plus loin possible ! ${maxLosses} vies.`
+            : `Survole les montagnes et atteins le drapeau. ${maxLosses} vies.`
+        );
         startRun();
       });
     } else {
@@ -270,7 +303,6 @@ export function initFlappyGame() {
       updateMountains();
       maybeSpawnCloud();
       updateClouds();
-      updateGoal();
 
       if (birdY <= 0 || birdY + birdSize >= fieldHeight) {
         onCollision();
@@ -282,21 +314,43 @@ export function initFlappyGame() {
         return;
       }
 
-      // Win the instant the bird visually reaches the goal line, not when
-      // `distance` reaches `goalDistance` — the goal is drawn at
-      // `goalDistance - distance` (see updateGoal), so waiting for
-      // `distance >= goalDistance` let the bird fly ~100px past the line
-      // (its own position, `birdX`) before the win actually triggered.
-      if (goalDistance - distance <= birdX) {
-        onWin();
-        return;
+      if (preview) {
+        updateRunDistance();
+      } else {
+        updateGoal();
+
+        // Win the instant the bird visually reaches the goal line, not when
+        // `distance` reaches `goalDistance` — the goal is drawn at
+        // `goalDistance - distance` (see updateGoal), so waiting for
+        // `distance >= goalDistance` let the bird fly ~100px past the line
+        // (its own position, `birdX`) before the win actually triggered.
+        if (goalDistance - distance <= birdX) {
+          onWin();
+          return;
+        }
       }
 
       rafId = requestAnimationFrame(loop);
     }
 
+    // Tracks the run's furthest point and the all-time record (see
+    // `runDistance`/`record` above), and keeps the status line showing both
+    // — only called by the preview copy, which has no goal/win to reach.
+    function updateRunDistance() {
+      if (distance <= runDistance) return;
+      runDistance = distance;
+      if (runDistance > record) {
+        record = runDistance;
+        SiteCookie.set(recordKey, record);
+      }
+      setStatus(`Distance : ${formatDistance(runDistance)} m — record : ${formatDistance(record)} m.`);
+    }
+
     function maybeSpawnMountain() {
-      if (distance + fieldWidth < nextMountainWorldX || nextMountainWorldX > goalDistance - MOUNTAIN_SPACING / 2) return;
+      // The preview copy has no finish line to stop spawning ahead of (see
+      // `preview` above) — mountains just keep coming forever.
+      const spawnLimit = preview ? Infinity : goalDistance - MOUNTAIN_SPACING / 2;
+      if (distance + fieldWidth < nextMountainWorldX || nextMountainWorldX > spawnLimit) return;
 
       const height = MOUNTAIN_MIN_HEIGHT + Math.random() * (MOUNTAIN_MAX_HEIGHT - MOUNTAIN_MIN_HEIGHT);
       const image = mountainImages[Math.floor(Math.random() * mountainImages.length)];
@@ -440,17 +494,13 @@ export function initFlappyGame() {
       window.setTimeout(startRun, HIT_PAUSE_MS);
     }
 
+    // Unreachable for the preview copy — see the `preview` branch in loop()
+    // above, which never checks the goal distance at all.
     function onWin() {
       over = true;
       cancelAnimationFrame(rafId);
       setStatus('Tu as atteint la ligne d\'arrivée ! 🎉');
       showAlert('is-won', 'Gagné !');
-
-      if (preview) {
-        SiteGameUI.goToGameEnd('victory');
-        return;
-      }
-
       showOverlay('Gagné ', { label: 'Rejouer', onClick: playAgain });
 
       SiteGameUI.revealWinForm('flappy');
@@ -467,7 +517,12 @@ export function initFlappyGame() {
       over = true;
       attempt += 1;
       const attemptsLeft = maxAttempts - attempt + 1;
-      setStatus(`Perdu ! Il te reste ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''}.`);
+      const attemptsMessage = `Perdu ! Il te reste ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''}.`;
+      setStatus(
+        preview
+          ? `${attemptsMessage} Distance : ${formatDistance(runDistance)} m — record : ${formatDistance(record)} m.`
+          : attemptsMessage
+      );
       showAlert('is-lost', `Perdu ! Il te reste ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''} sur ${maxAttempts}.`);
       showOverlay('Perdu !', { label: 'Réessayer', onClick: retryAttempt });
     }
@@ -481,13 +536,21 @@ export function initFlappyGame() {
       if (alertEl) alertEl.hidden = true;
       field.classList.remove('is-hit');
       bird.classList.remove('is-hit');
-      setStatus(`Survole les montagnes et atteins le drapeau. ${maxLosses} vies.`);
+      setStatus(
+        preview
+          ? `Vole le plus loin possible ! ${maxLosses} vies.`
+          : `Survole les montagnes et atteins le drapeau. ${maxLosses} vies.`
+      );
       startRun();
     }
 
     function onLose() {
       over = true;
-      setStatus('Plus de vies — tu as perdu cette fois-ci.');
+      setStatus(
+        preview
+          ? `Plus de vies — distance : ${formatDistance(runDistance)} m (record : ${formatDistance(record)} m).`
+          : 'Plus de vies — tu as perdu cette fois-ci.'
+      );
       showAlert('is-lost', `Perdu ! Tu as utilisé tes ${maxAttempts} essais — reviens un autre jour pour réessayer.`);
       game.dispatchEvent(new CustomEvent('flappy-game:lost', { bubbles: true }));
 

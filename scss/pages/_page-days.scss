@@ -2,6 +2,9 @@
 // Styles for the "days" listing page (views/pages/days.hbs), which shows
 // one link per day page alongside a screenshot of that page (see
 // scripts/screenshot-days.js for how the screenshots are generated).
+// Reused as-is by the "games" listing page (views/pages/games.hbs), which
+// shows the same kind of link + screenshot per standalone game page (see
+// scripts/screenshot-games.js) — same grid, same card/image styling.
 .days-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

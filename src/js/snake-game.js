@@ -30,6 +30,12 @@
 //                             it visibly speeds up rather than running at
 //                             one constant pace throughout.
 //   data-snake-goal           pieces of Toblerone to grab to win (default 5)
+//                             — ignored by the standalone preview copy under
+//                             views/pages/games/ (see SiteGameUI.isPreview()),
+//                             which never ends at a goal: the snake just
+//                             keeps growing, tracking the current run's own
+//                             count and an all-time record (see below)
+//                             instead.
 //   data-snake-max-attempts   how many full runs the player gets before a
 //                             loss is locked in for good (default 3) — each
 //                             wall/self hit ends the current run; losing one
@@ -41,6 +47,19 @@
 //                             `snake-<path>`, derived from the URL, matching
 //                             the `<game>-<date>` scheme used by the other
 //                             games) — stored via the shared SiteCookie.
+//
+// The preview copy's best Toblerone count ever eaten is kept as a "record"
+// under `<storage-key>-record` in the same shared SiteCookie, and shown
+// alongside the current run's own count.
+//
+// The preview copy's score bar (see `[data-snake-score-image]` below)
+// instead shows remaining lives/attempts, not progress towards a goal —
+// see updateScoreImage() below.
+//
+// The preview copy also scatters a handful of pieces of coal across the
+// grid (see `[data-snake-coal-image]`, e.g. views/pages/games/snake.hbs) —
+// static obstacles that crash the snake exactly like a wall or its own
+// tail, the same instant the head reaches one.
 //
 // Controls: the arrow keys turn the snake (can't reverse directly into
 // itself); tapping/clicking the field turns it towards whichever side of
@@ -118,17 +137,38 @@ function getFoodImageSrc(game) {
 // a hidden `[data-snake-score-image]` container holding one `<img>` of
 // `/images/snake/toblerone-score.png`, a photo of a 9-piece Toblerone bar.
 // When a page supplies one, it replaces the plain text progress status
-// (see data-snake-status) with that photo, cropped shorter proportionally
-// to progress towards `data-snake-goal` so far — see updateScoreImage()
-// below. Falls back to `null` (plain text status only) for any page that
-// doesn't supply one.
+// (see data-snake-status) with that photo, cropped shorter per piece of
+// progress — towards `data-snake-goal` for the real day pages, or towards
+// running out of lives for the preview copy (see updateScoreImage() below).
+// Falls back to `null` (plain text status only) for any page that doesn't
+// supply one.
 function getScoreImageSrc(game) {
   const template = game.querySelector('[data-snake-score-image]');
   const img = template?.querySelector('img');
   return img?.getAttribute('src') || null;
 }
 
-// How much the score bar's crop edge leans, in percent of the image's own
+// Reads a hazard piece of coal's artwork the same way (see
+// getFoodImageSrc above) — a hidden `[data-snake-coal-image]` container
+// holding one `<img>` (see views/pages/games/snake.hbs). Only read for the
+// preview copy (see `preview` in initSnakeGame below) — the real day pages
+// don't scatter coal at all.
+function getCoalImageSrc(game) {
+  const template = game.querySelector('[data-snake-coal-image]');
+  const img = template?.querySelector('img');
+  return img?.getAttribute('src') || null;
+}
+
+// How many static coal hazards cover the preview's grid — scaled to the
+// grid's own area (not a fixed count) so a bigger/smaller field still gets
+// a sensibly sparse scattering of obstacles. Clamped to a sane floor/ceiling
+// so a tiny custom grid doesn't end up unplayable and a huge one doesn't
+// end up wall-to-wall coal.
+const COAL_CELLS_PER_HAZARD = 100;
+const COAL_MIN_COUNT = 2;
+const COAL_MAX_COUNT = 5;
+
+
 // width — purely cosmetic (see updateScoreImage() below): instead of a
 // plain straight vertical cut, the revealed/cropped-away edge is sliced at
 // a slight angle, so it looks more like the bar is being bitten away than
@@ -189,8 +229,12 @@ export function initSnakeGame() {
     ensureGooFilter();
     // See SiteGameUI.isPreview() — the standalone games/ showcase copy of
     // this game skips the cookie-backed loss entirely and goes to
-    // /game-end instead of /defeat or revealing a wrapped claim form.
+    // /game-end instead of /defeat or revealing a wrapped claim form. It
+    // also never ends at the goal, and scatters coal hazards — see
+    // getCoalImageSrc() above and the `preview` branches below.
     const preview = SiteGameUI.isPreview(game);
+    const coalImageSrc = preview ? getCoalImageSrc(game) : null;
+    const recordKey = `${storageKey}-record`;
 
     // `.snake-field` carries its own padding and border (see
     // scss/components/_snake-game.scss) so the grid/snake/food never touch
@@ -287,6 +331,7 @@ export function initSnakeGame() {
     // field itself (not inside it) — a normal block above the playing
     // field, not an overlay on top of it.
     let scoreImageEl = null;
+    let scoreLivesEl = null;
     if (scoreImageSrc) {
       const scoreWrapperEl = document.createElement('div');
       scoreWrapperEl.className = 'snake-score-wrapper';
@@ -300,26 +345,43 @@ export function initSnakeGame() {
       scoreImageEl.src = scoreImageSrc;
       scoreImageEl.alt = '';
       scoreWrapperEl.appendChild(scoreImageEl);
+      // The preview copy's bar reads as a lives indicator (see
+      // updateScoreImage() below), so it gets an explicit "N vies" message
+      // next to the photo — the real day pages' bar is goal progress, which
+      // the plain status text (see data-snake-status) already announces.
+      if (preview) {
+        scoreLivesEl = document.createElement('p');
+        scoreLivesEl.className = 'snake-score-lives';
+        scoreWrapperEl.appendChild(scoreLivesEl);
+      }
       if (status) status.classList.add('snake-status--visually-hidden');
       field.insertAdjacentElement('beforebegin', scoreWrapperEl);
     }
 
-    // Crops the score bar's artwork shorter per piece of Toblerone eaten
-    // so far, as a fraction of `goal` — so the bar reaches fully cropped
-    // exactly when the goal is reached, whatever the goal actually is,
-    // rather than only lining up when it happens to match the photo's own
-    // piece count. A `polygon()` clip-path is used (rather than a plain
-    // `inset()`, and rather than resizing the image) so the right edge
-    // disappears at a slight angle (see SCORE_IMAGE_SLANT_PERCENT above)
-    // instead of a flat vertical cut, and so it reveals less of the same
-    // photo instead of shrinking/squashing it.
+    // Crops the score bar's artwork shorter per piece of progress — for the
+    // real day pages, per piece of Toblerone eaten so far (as a fraction of
+    // `goal`, so the bar reaches fully cropped exactly when the goal is
+    // reached); for the preview copy, which has no goal, per life lost
+    // instead (as a fraction of `maxAttempts`, see `attemptsUsed` below), so
+    // the bar instead reads as a lives/attempts-remaining indicator — with
+    // the remaining count also spelled out in `scoreLivesEl` next to it. A
+    // `polygon()` clip-path is used (rather than a plain `inset()`, and
+    // rather than resizing the image) so the right edge disappears at a
+    // slight angle (see SCORE_IMAGE_SLANT_PERCENT above) instead of a flat
+    // vertical cut, and so it reveals less of the same photo instead of
+    // shrinking/squashing it.
     function updateScoreImage() {
       if (!scoreImageEl) return;
-      const fraction = Math.min(1, eaten / goal);
+      const fraction = preview ? Math.min(1, attemptsUsed / maxAttempts) : Math.min(1, eaten / goal);
       const revealedPercent = 100 - fraction * 100;
       const topX = Math.max(0, revealedPercent - SCORE_IMAGE_SLANT_PERCENT).toFixed(2);
       const bottomX = Math.max(0, revealedPercent).toFixed(2);
       scoreImageEl.style.clipPath = `polygon(0 0, ${topX}% 0, ${bottomX}% 100%, 0 100%)`;
+
+      if (scoreLivesEl) {
+        const livesLeft = Math.max(0, maxAttempts - attemptsUsed);
+        scoreLivesEl.textContent = `${livesLeft} vie${livesLeft > 1 ? 's' : ''}`;
+      }
     }
 
     if (!preview && SiteCookie.getGame(storageKey)) {
@@ -336,7 +398,20 @@ export function initSnakeGame() {
     let direction = { x: 1, y: 0 };
     let pendingDirection = direction;
     let food = { x: 0, y: 0 };
+    let coals = []; // static coal hazards for this run — see placeCoals() below
     let eaten = 0;
+    // The most Toblerone eaten so far in this playthrough — unlike `eaten`
+    // itself (reset to 0 every time an attempt is lost on a real day page;
+    // the preview copy keeps growing across lives instead, see startRun()
+    // below), this only ever grows, so it reads like the run's own current
+    // "score". Only used by the preview copy (see `preview` above).
+    let runBest = 0;
+    let record = SiteCookie.get(recordKey) || 0;
+    // How many attempts have actually been lost so far — drives the
+    // preview copy's score bar (see updateScoreImage() above). Incremented
+    // once per crash (see onCrash() below), regardless of whether that
+    // crash lost the whole game or just the current attempt.
+    let attemptsUsed = 0;
     // How many of the tail-most segments are still "flat" (see is-flat
     // below) — starts out covering the whole starting snake, then counts
     // down by one per tick once the first bite happens (see step()),
@@ -358,7 +433,12 @@ export function initSnakeGame() {
     let currentSpeedMs = speedMs;
     let speedRampStepMs = 0;
 
-    setStatus(`${goal} Toblerone à croquer, ${maxAttempts} essais.`);
+    setStatus(
+      preview
+        ? `Croque un maximum de Toblerone — ${maxAttempts} essais. Record : ${record}.`
+        : `${goal} Toblerone à croquer, ${maxAttempts} essais.`
+    );
+    updateScoreImage();
 
     if (startButton) {
       startButton.addEventListener('click', () => {
@@ -431,19 +511,28 @@ export function initSnakeGame() {
     function startRun() {
       const startX = Math.floor(cols / 4);
       const startY = Math.floor(rows / 2);
-      snake = [
-        { x: startX, y: startY },
-        { x: startX - 1, y: startY },
-        { x: startX - 2, y: startY },
-      ];
+      // The preview copy never loses its tail on a crash — it keeps
+      // whatever length it had already grown to (see `eaten`, left
+      // untouched below) and just respawns at the start position with
+      // that many segments, instead of resetting back down to 3. The real
+      // day pages are unaffected: each lost attempt there still starts a
+      // fresh 3-segment snake, as before.
+      const startingSegments = preview ? 3 + eaten : 3;
+      snake = Array.from({ length: startingSegments }, (_, index) => ({ x: startX - index, y: startY }));
       direction = { x: 1, y: 0 };
       pendingDirection = direction;
-      eaten = 0;
-      flatRemaining = snake.length;
+      if (!preview) eaten = 0;
+      // Only the real, never-yet-grown starting snake gets the flat/round
+      // look (see .is-flat in scss/components/_snake-game.scss) — a
+      // preview run respawning with an already-grown body (eaten > 0)
+      // keeps the sharper pyramid shape it had already earned instead of
+      // visually reverting.
+      flatRemaining = eaten > 0 ? 0 : snake.length;
       over = false;
       currentSpeedMs = speedMs * START_SPEED_MULTIPLIER;
       speedRampStepMs = (currentSpeedMs - speedMs) / SPEED_RAMP_TICKS;
       updateScoreImage();
+      placeCoals();
       placeFood();
       render();
 
@@ -452,7 +541,23 @@ export function initSnakeGame() {
       rafId = requestAnimationFrame(loop);
     }
 
-    function placeFood() {
+    // Scatters a handful of static coal hazards across the grid, well clear
+    // of the snake's own starting segments — only for the preview copy (see
+    // `coalImageSrc` above); every other page gets an empty `coals` array
+    // and none of this runs. Unlike the food, these never move or respawn
+    // once a run starts — they're the one actual "obstacle" in this game,
+    // alongside the walls and the snake's own tail.
+    function placeCoals() {
+      if (!coalImageSrc) {
+        coals = [];
+        return;
+      }
+
+      const coalCount = Math.min(
+        COAL_MAX_COUNT,
+        Math.max(COAL_MIN_COUNT, Math.round((cols * rows) / COAL_CELLS_PER_HAZARD))
+      );
+
       const free = [];
       for (let y = foodMinY; y <= foodMaxY; y += 1) {
         for (let x = foodMinX; x <= foodMaxX; x += 1) {
@@ -461,7 +566,38 @@ export function initSnakeGame() {
           }
         }
       }
+
+      coals = [];
+      for (let i = 0; i < coalCount && free.length > 0; i += 1) {
+        const index = Math.floor(Math.random() * free.length);
+        coals.push(free.splice(index, 1)[0]);
+      }
+    }
+
+    function placeFood() {
+      const free = [];
+      for (let y = foodMinY; y <= foodMaxY; y += 1) {
+        for (let x = foodMinX; x <= foodMaxX; x += 1) {
+          const blocked =
+            snake.some((segment) => segment.x === x && segment.y === y) ||
+            coals.some((coal) => coal.x === x && coal.y === y);
+          if (!blocked) free.push({ x, y });
+        }
+      }
       food = free[Math.floor(Math.random() * free.length)] || { x: foodMinX, y: foodMinY };
+    }
+
+    // Tracks the run's furthest point and the all-time record (see
+    // `runBest`/`record` above), and keeps the status line showing both —
+    // only called by the preview copy, which has no goal/win to reach.
+    function updateRunBest() {
+      if (eaten <= runBest) return;
+      runBest = eaten;
+      if (runBest > record) {
+        record = runBest;
+        SiteCookie.set(recordKey, record);
+      }
+      setStatus(`${runBest} Toblerone croqués — record : ${record}.`);
     }
 
     function loop(time) {
@@ -486,6 +622,11 @@ export function initSnakeGame() {
         return;
       }
 
+      if (coals.some((coal) => coal.x === nextHead.x && coal.y === nextHead.y)) {
+        onCrash();
+        return;
+      }
+
       const growing = nextHead.x === food.x && nextHead.y === food.y;
       // The tail cell is about to move away (unless the snake is growing
       // this step), so it never counts as a collision with itself.
@@ -499,13 +640,17 @@ export function initSnakeGame() {
       if (growing) {
         eaten += 1;
         updateScoreImage();
-        if (eaten >= goal) {
+        if (preview) {
+          updateRunBest();
+          placeFood();
+        } else if (eaten >= goal) {
           render();
           onWin();
           return;
+        } else {
+          placeFood();
+          setStatus(`${eaten}/${goal} Toblerone !`);
         }
-        placeFood();
-        setStatus(`${eaten}/${goal} Toblerone !`);
       } else {
         snake.pop();
       }
@@ -530,7 +675,23 @@ export function initSnakeGame() {
     }
 
     function render() {
-      field.querySelectorAll('.snake-segment, .snake-food, .snake-body').forEach((el) => el.remove());
+      field.querySelectorAll('.snake-segment, .snake-food, .snake-coal, .snake-body').forEach((el) => el.remove());
+
+      // Static coal hazards (see placeCoals() above) — only ever present
+      // for the preview copy, and drawn once per run since they never move.
+      coals.forEach((coal) => {
+        const coalEl = document.createElement('div');
+        coalEl.className = 'snake-coal';
+        const coalPiece = document.createElement(coalImageSrc ? 'img' : 'div');
+        coalPiece.className = 'snake-coal__piece';
+        if (coalImageSrc) {
+          coalPiece.src = coalImageSrc;
+          coalPiece.alt = '';
+        }
+        coalEl.appendChild(coalPiece);
+        positionCell(coalEl, coal);
+        field.appendChild(coalEl);
+      });
 
       const foodEl = document.createElement('div');
       foodEl.className = 'snake-food';
@@ -636,6 +797,9 @@ export function initSnakeGame() {
       game.classList.add('is-hit');
       window.setTimeout(() => game.classList.remove('is-hit'), 300);
 
+      attemptsUsed += 1;
+      updateScoreImage();
+
       if (attempt < maxAttempts) {
         onAttemptLost();
       } else {
@@ -647,7 +811,12 @@ export function initSnakeGame() {
       over = true;
       attempt += 1;
       const attemptsLeft = maxAttempts - attempt + 1;
-      setStatus(`Perdu ! Il te reste ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''}.`);
+      const attemptsMessage = `Perdu ! Il te reste ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''}.`;
+      setStatus(
+        preview
+          ? `${attemptsMessage} Toblerone croqués : ${runBest} — record : ${record}.`
+          : attemptsMessage
+      );
       showAlert('is-lost', `Touché ! Il te reste ${attemptsLeft} essai${attemptsLeft > 1 ? 's' : ''} sur ${maxAttempts}.`);
       showOverlay('Perdu !', { label: 'Réessayer', onClick: retryAttempt });
     }
@@ -655,13 +824,21 @@ export function initSnakeGame() {
     function retryAttempt() {
       hideOverlay();
       if (alertEl) alertEl.hidden = true;
-      setStatus(`${goal} Toblerone à croquer, ${maxAttempts - attempt + 1} essai(s) restant(s).`);
+      setStatus(
+        preview
+          ? `Croque un maximum de Toblerone — ${maxAttempts - attempt + 1} essai(s) restant(s). Record : ${record}.`
+          : `${goal} Toblerone à croquer, ${maxAttempts - attempt + 1} essai(s) restant(s).`
+      );
       startRun();
     }
 
     function onLose() {
       over = true;
-      setStatus('Plus de vies — tu as perdu cette fois-ci.');
+      setStatus(
+        preview
+          ? `Plus de vies — Toblerone croqués : ${runBest} (record : ${record}).`
+          : 'Plus de vies — tu as perdu cette fois-ci.'
+      );
       showAlert('is-lost', `Perdu ! Tu as utilisé tes ${maxAttempts} essais — reviens un autre jour pour réessayer.`);
       game.dispatchEvent(new CustomEvent('snake-game:lost', { bubbles: true }));
 
@@ -675,6 +852,8 @@ export function initSnakeGame() {
       SiteGameUI.goToDefeat();
     }
 
+    // Unreachable for the preview copy — see the `preview` branch in step()
+    // above, which never checks the goal at all.
     function onWin() {
       over = true;
       cancelAnimationFrame(rafId);
@@ -682,11 +861,6 @@ export function initSnakeGame() {
       setStatus('Tu as croqué tout le Toblerone ! 🎉');
       showAlert('is-won', 'Gagné !');
       showOverlay('Gagné ! 🎉');
-
-      if (preview) {
-        SiteGameUI.goToGameEnd('victory');
-        return;
-      }
 
       SiteGameUI.revealWinForm('snake');
       game.dispatchEvent(new CustomEvent('snake-game:won', { bubbles: true }));

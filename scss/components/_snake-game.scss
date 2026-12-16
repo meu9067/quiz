@@ -1,8 +1,9 @@
 // Toblerone-themed snake: a fixed-size grid field with a green, blobby
 // serpent body (gently pyramid-shaped segments merged into one organic
 // shape with an SVG goo filter — see ensureGooFilter() in
-// js/snake-game.js) and a single piece of Toblerone food — all positioned
-// absolutely inside the field by js/snake-game.js, not markup.
+// js/snake-game.js), a single piece of Toblerone food, and (preview copy
+// only) a handful of static coal hazards — all positioned absolutely
+// inside the field by js/snake-game.js, not markup.
 @use '../abstracts/variables' as *;
 @use '../mixins/breakpoints' as *;
 
@@ -148,6 +149,31 @@ div.snake-food__piece {
   clip-path: polygon(50% 8%, 10% 92%, 90% 92%);
 }
 
+// Static coal hazards (see placeCoals() in js/snake-game.js), drawn exactly
+// like the food — a photo (see `[data-snake-coal-image]`) when the page
+// supplies one, otherwise a plain dark lump — but with no pulse animation,
+// since these never move or respawn once a run starts.
+.snake-coal {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.snake-coal__piece {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+img.snake-coal__piece {
+  object-fit: contain;
+}
+
+div.snake-coal__piece {
+  background: radial-gradient(circle at 35% 30%, #4a4a4a, #111 70%);
+  border-radius: 40%;
+}
+
 [data-snake-status] {
   margin: $spacing 0 0;
   text-align: center;
@@ -225,6 +251,17 @@ img {
   display: block;
   width: 100%;
   animation: snake-score-float 3s ease-in-out infinite;
+}
+
+// The preview copy's explicit "N vies" readout next to the score bar (see
+// js/snake-game.js's updateScoreImage()) — the real day pages never create
+// this element at all (it's goal progress there, already in the plain
+// status text).
+.snake-score-lives {
+  margin: $spacing-small 0 0;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
 }
 
 @keyframes snake-score-float {

@@ -73,7 +73,8 @@ test('clicking the start button kicks off the run and shows the playing state', 
   await loadCatch(dom);
 
   const status = dom.window.document.querySelector('[data-catch-status]');
-  assert.match(status.textContent, /Attrape 15 bonbons/);
+  assert.match(status.textContent, /Attrape un maximum de bonbons/);
+  assert.match(status.textContent, /Record : 0 bonbon/);
 
   const startButton = dom.window.document.querySelector('[data-catch-start]');
   startButton.click();
