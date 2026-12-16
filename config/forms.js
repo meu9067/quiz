@@ -385,6 +385,92 @@ const games = {
 
 		],
 	}),
+
+	multipleChoiceQuiz2: (page, victoryAward) => multiRadioQuiz({
+		page,
+		victoryAward,
+		minCorrect: 6,
+		pageSize: 1,
+		questions: [
+			{
+				question: '1. Sélectionne le chien que papi avait quand il était jeune.',
+				type: 'image',
+				options: [
+					{value: 'a', label: 'A', image: '/images/quiz/dog1.png'},
+					{value: 'b', label: 'B', image: '/images/quiz/dog2.png', correct: true},
+					{value: 'c', label: 'C', image: '/images/quiz/dog3.png'},
+				],
+			},
+			{
+				question: '2. Un jour en randonnée sur un glacier, Papifou est tombé dans une crevasse ! Mais qui l\'a aidé à remonter et à se sortir de ce pétrin ?',
+				options: [
+					{value: 'a', label: 'Brahim'},
+					{value: 'b', label: 'Grany'},
+					{value: 'c', label: 'Rémy et Céline', correct: true},
+					{value: 'd', label: 'Des équipes de secours'},
+				],
+			},
+			{
+				question: '3. Quelles trouvailles Papifou faisait-il lors de ses marches en forêt ou en montagne ?',
+				options: [
+					{value: 'a', label: 'Des crottes de chèvre'},
+					{value: 'b', label: 'Des taupes'},
+					{value: 'c', label: 'Des améthystes'},
+					{value: 'd', label: 'Des pierres/outils préhistoriques', correct: true},
+				],
+			},
+			{
+				question: '4. À quel endroit Papi était le plus heureux du monde ?',
+				options: [
+					{value: 'a', label: 'Dans un avion'},
+					{value: 'b', label: 'Au bord de la plage'},
+					{value: 'c', label: 'Au travail'},
+					{value: 'd', label: 'Sur sa terrasse à Ifourir', correct: true},
+				],
+			},
+			{
+				question: '5. Quel surnom était donné à Papifou par les berbères dans son village du Haut-Atlas ?',
+				options: [
+					{value: 'a', label: 'Papi des plages'},
+					{value: 'b', label: 'Papi tranquille'},
+					{value: 'c', label: 'Papi des Montagnes'},
+					{value: 'd', label: 'Monsieur Patrick', correct: true},
+					{value: 'e', label: 'Monsieur Latifa'},
+					{value: 'f', label: 'Jean-Paul Belmondo'},
+				],
+			},
+			{
+				question: '6. Papifou avait une obsession un peu particulière avec les livres. Que faisait-il avec ?',
+				options: [
+					{value: 'a', label: 'Bah il les lisait !'},
+					{value: 'b', label: 'Il les revendait aux puces'},
+					{value: 'c', label: 'Il les mettait à la cave'},
+					{value: 'd', label: 'Il les recouvrait de cuir', correct: true},
+				],
+			},
+			{
+				question: '7. Un jour Papifou n’a pas pu passer la frontière du Maroc avec… ?',
+				options: [
+					{value: 'a', label: 'Son passeport périmé'},
+					{value: 'b', label: 'Des pots d’amlou sans étiquettes'},
+					{value: 'c', label: 'Trop de rouleaux de scotch', correct: true},
+					{value: 'd', label: 'Une chèvre qu’il avait volée'},
+				],
+			},
+			{
+				question: '8. Parmi toutes les choses qu\'il aimait dans la vie, laquelle était la plus précieuse pour lui ?',
+				options: [
+					{value: 'a', label: 'Sa collection de jeux'},
+					{value: 'b', label: 'Sa maison au Maroc'},
+					{value: 'c', label: 'Sa famille', correct: true},
+					{value: 'd', label: 'Ses rouleaux de scotch'},
+				],
+			},
+
+
+
+		],
+	}),
 };
 
 // Every day's form, across both months, in one place. Each entry is keyed
@@ -421,9 +507,9 @@ const days = {
 	day1214: {day: '12-14', award: 'M', game: 'hangmanClaim', introText: '<p>Papifou souriait tout le temps sur les photos, même quand il était bébé !</p><p>Sauras-tu le reconnaître quand il était tout petit sur une photo ? Et d\'autres membres de ta famille aussi ???</p>'},
 	day1215: {day: '12-15', award: 'V', game: 'labyrinth', introText: '<p>Tu sais quel était le meilleur ami berbère de Papifou ? Note son prénom dans ton carnet et pour récupérer la lettre du jour, fais en sorte que Papi le retrouve, maintenant qu\'ils sont tous les deux au Ciel !</p><p>Tu vas sûrement y arriver, in Challah !</p>'},
 	day1216: {day: '12-16', award: 'I', game: 'craneClaim', introText: '<p>La plus grande collection de Papifou c\'était... les JEUX DE SOCIÉTÉ !!!</p><p>Eh oui, il en avait tellement que ça débordait des placards... </p><p>Veux-tu l\'aider à les ranger ? En récompense tu auras une des dernières lettre pour résoudre la grande énigme finale de dimanche !</p>'},
-	day1217: {day: '12-17', award: 'E'},
+	day1217: {day: '12-17', award: 'E', game: 'multipleChoiceQuiz2', introText: '<p>Aujourd’hui Papifou va te tester un peu.</p><p>Aventurier, collectionneur, têtu professionnel et grand joueur de bridge… Connais-tu aussi bien que tu le crois notre Papifou ?</p><p>N\'oublie pas de noter les choses que tu ne savais pas dans ton carnet,  un grand quiz final aura lieu à Saint-Jean Pied de Porc avec tous les cousins et les réponses sont peut-être dans ce qui suit !</p>'},
 	day1218: {day: '12-18', award: 'X', game: 'rebusQuiz'},
-	day1219: {day: '12-19', award: 'J'},
+	day1219: {day: '12-19', award: 'J', game: 'fishingClaim'},
 };
 
 // Human-readable label for each `game` key above, shown next to a day's
