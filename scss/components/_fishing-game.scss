@@ -30,7 +30,7 @@
   position: relative;
   width: 100%;
   max-width: 900px;
-  min-height: 420px;
+  min-height: 70vh;
   padding-left: 0;
   padding-right: 0;
   margin: $spacing auto;
@@ -52,7 +52,6 @@
   cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g stroke='%23e60012' stroke-width='2.5'><line x1='16' y1='1' x2='16' y2='31'/><line x1='1' y1='16' x2='31' y2='16'/></g><circle cx='16' cy='16' r='9' fill='none' stroke='%23e60012' stroke-width='2.5'/></svg>") 16 16, crosshair;
 
   @include below-tablet {
-    min-height: 320px;
     margin: $spacing-small auto;
   }
 }
@@ -106,6 +105,10 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 
+  @include below-mobile {
+    width: 60px;
+    height: 60px;
+  }
   &.is-correct {
     // Pausing the swim animation here is what makes the catch "stop" the
     // fish in place (its `left` keyframe value freezes) instead of letting
