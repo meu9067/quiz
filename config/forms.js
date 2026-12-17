@@ -389,6 +389,7 @@ const games = {
 	multipleChoiceQuiz2: (page, victoryAward) => multiRadioQuiz({
 		page,
 		victoryAward,
+		maxAttempts: 1,
 		pageSize: 1,
 		questions: [
 			{
