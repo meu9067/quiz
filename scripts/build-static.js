@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 
-const { app, pageNames, dayPageNames } = require('../server');
+const { app, pageNames, dayPageNames, gamePageNames } = require('../server');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -73,6 +73,18 @@ async function main() {
       } else {
         writeHtml(name === 'home' ? '' : name, body);
       }
+    }
+
+    // Every views/pages/games/<slug>.hbs page — one standalone copy per
+    // distinct game (see server.js's /game/<name> routes).
+    for (const name of gamePageNames) {
+      const { status, body } = await fetchPath(port, `/game/${name}`);
+
+      if (status !== 200) {
+        throw new Error(`Failed to render /game/${name} (status ${status})`);
+      }
+
+      writeHtml(path.join('game', name), body);
     }
 
     // Every real views/pages/days/<date>.hbs page, pre-rendered once with

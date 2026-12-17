@@ -191,12 +191,8 @@ export function initForms() {
     if (!maxAttempts) return message;
 
     const remaining = maxAttempts - wrongAttempts;
-    const suffix =
-      remaining > 0
-        ? ` (il te reste ${remaining} erreur${remaining > 1 ? 's' : ''} possible${remaining > 1 ? 's' : ''})`
-        : ' (attention, la prochaine erreur sera fatale)';
 
-    return `${message}${suffix}`;
+    return `${message}`;
   }
 
   function hasCorrectAnswers(form) {

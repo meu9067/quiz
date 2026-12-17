@@ -101,11 +101,14 @@
     {{#if ../quizPageSize}}</div>{{/if}}
   {{/each}}
   {{#if quizPageSize}}
+    <p data-form-status></p>
     <div class="quiz-pagination" data-quiz-pagination>
       <button type="button" class="btn" data-quiz-prev>Précédent</button>
       <button type="button" class="btn" data-quiz-next>Suivant</button>
     </div>
+    <button type="submit" class="btn" data-quiz-submit>{{#if button}}{{button}}{{else}}{{submitLabel}}{{/if}}</button>
+  {{else}}
+    <button type="submit" class="btn" data-quiz-submit>{{#if button}}{{button}}{{else}}{{submitLabel}}{{/if}}</button>
+    <p data-form-status></p>
   {{/if}}
-  <button type="submit" class="btn" data-quiz-submit>{{#if button}}{{button}}{{else}}{{submitLabel}}{{/if}}</button>
-  <p data-form-status></p>
 </form>

@@ -111,7 +111,7 @@ function multiRadioQuiz({
 	minCorrect,
 	submitLabel = 'Terminer',
 	successMessage = 'Bravo, un sans-faute ! Tu as réussi le quiz.',
-	errorMessage = 'Reviens sur les questions précédentes pour corriger tes réponses. Et retente ta chance pour obtenir la lettre du jour !',
+	errorMessage = 'Reviens sur les questions précédentes pour corriger tes réponses. Et retente ta chance une dernière fois !',
 	lockoutMessage = "Tu as utilisé tes tentatives pour aujourd'hui — reviens un autre jour pour réessayer.",
 	victoryAward,
 }) {
@@ -389,7 +389,6 @@ const games = {
 	multipleChoiceQuiz2: (page, victoryAward) => multiRadioQuiz({
 		page,
 		victoryAward,
-		minCorrect: 6,
 		pageSize: 1,
 		questions: [
 			{
@@ -507,7 +506,7 @@ const days = {
 	day1214: {day: '12-14', award: 'M', game: 'hangmanClaim', introText: '<p>Papifou souriait tout le temps sur les photos, même quand il était bébé !</p><p>Sauras-tu le reconnaître quand il était tout petit sur une photo ? Et d\'autres membres de ta famille aussi ???</p>'},
 	day1215: {day: '12-15', award: 'V', game: 'labyrinth', introText: '<p>Tu sais quel était le meilleur ami berbère de Papifou ? Note son prénom dans ton carnet et pour récupérer la lettre du jour, fais en sorte que Papi le retrouve, maintenant qu\'ils sont tous les deux au Ciel !</p><p>Tu vas sûrement y arriver, in Challah !</p>'},
 	day1216: {day: '12-16', award: 'I', game: 'craneClaim', introText: '<p>La plus grande collection de Papifou c\'était... les JEUX DE SOCIÉTÉ !!!</p><p>Eh oui, il en avait tellement que ça débordait des placards... </p><p>Veux-tu l\'aider à les ranger ? En récompense tu auras une des dernières lettre pour résoudre la grande énigme finale de dimanche !</p>'},
-	day1217: {day: '12-17', award: 'E', game: 'multipleChoiceQuiz2', introText: '<p>Aujourd’hui Papifou va te tester un peu.</p><p>Aventurier, collectionneur, têtu professionnel et grand joueur de bridge… Connais-tu aussi bien que tu le crois notre Papifou ?</p><p>N\'oublie pas de noter les choses que tu ne savais pas dans ton carnet,  un grand quiz final aura lieu à Saint-Jean Pied de Porc avec tous les cousins et les réponses sont peut-être dans ce qui suit !</p>'},
+	day1217: {day: '12-17', award: 'E', game: 'multipleChoiceQuiz2', introText: '<p>Allez, un dernier petit quiz avant le grand Quiz de dimanche !</p><p>Seulement 8 questions, c\'est trop facile !</p><p>N\'oublie pas de prendre des notes dans ton carnet...</p>'},
 	day1218: {day: '12-18', award: 'X', game: 'rebusQuiz'},
 	day1219: {day: '12-19', award: 'J', game: 'fishingClaim'},
 };
