@@ -237,10 +237,22 @@ const dayPageNames = getDayPageNames().sort();
 // routes below and to list them on the "games" page.
 const gamePageNames = getGamePageNames().sort();
 
+// Once the advent calendar is over (after December 20th), the home page
+// stops making sense as a landing spot — visitors are sent straight to the
+// "games" listing instead, so they can still browse/replay any game.
+function isPastCalendarEnd(date) {
+  const calendarEnd = new Date(date.getFullYear(), 11, 20, 23, 59, 59, 999);
+  return date > calendarEnd;
+}
+
 pageNames.forEach((name) => {
   const routePath = name === 'home' ? '/' : `/${name}`;
 
   app.get(routePath, (req, res) => {
+    if (name === 'home' && isPastCalendarEnd(getCurrentDate())) {
+      return res.redirect('/games');
+    }
+
     const todayDateParts = formatDateParts(getCurrentDate());
 
     res.render(`pages/${name}`, {
@@ -362,4 +374,12 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, pageNames, dayPageNames, gamePageNames, getCurrentDate, formatDateSlug };
+module.exports = {
+  app,
+  pageNames,
+  dayPageNames,
+  gamePageNames,
+  getCurrentDate,
+  formatDateSlug,
+  isPastCalendarEnd,
+};

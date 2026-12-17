@@ -192,7 +192,13 @@ export function initForms() {
 
     const remaining = maxAttempts - wrongAttempts;
 
-    return `${message}`;
+    // One wrong answer left before the form locks for good — warn the
+    // player so the lockout (see lockForm()) doesn't come as a surprise.
+    if (remaining <= 0) {
+      return `${message} (attention, la prochaine erreur sera fatale)`;
+    }
+
+    return message;
   }
 
   function hasCorrectAnswers(form) {
